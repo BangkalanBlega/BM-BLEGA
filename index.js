@@ -28,7 +28,8 @@ http.createServer(async (req, res) => {
 }).listen(PORT);
 
 async function isAllowed(sock, key) {
-  const ids = [key.remoteJid, key.remoteJidAlt].filter(Boolean);
+  // Chat bisa datang dengan ID @lid; nomor aslinya ada di senderPn (Baileys 6) atau remoteJidAlt (Baileys 7).
+  const ids = [key.remoteJid, key.remoteJidAlt, key.senderPn].filter(Boolean);
   for (const id of [...ids]) {
     if (id.endsWith("@lid")) {
       const pn = await sock.signalRepository?.lidMapping?.getPNForLID?.(id).catch(() => null);
@@ -66,6 +67,7 @@ async function handleFile(sock, msg, doc, caption) {
   const from = msg.key.remoteJid;
   const reply = (text) => sock.sendMessage(from, { text }, { quoted: msg });
   const name = doc.fileName || "file";
+  console.log("File diterima:", name);
   try {
     if (!/\.(csv|xlsx|xls)$/i.test(name)) return await reply("Kirim file CSV atau Excel ya.");
     await reply(`Dibaca dulu: ${name}`);
@@ -108,7 +110,10 @@ async function start() {
     for (const msg of messages) {
       const m = msg.message;
       if (!m || msg.key.fromMe || msg.key.remoteJid?.endsWith("@g.us")) continue; // chat pribadi saja
-      if (!(await isAllowed(sock, msg.key))) continue;
+      if (!(await isAllowed(sock, msg.key))) {
+        console.log("Diabaikan, pengirim tidak diizinkan:", msg.key.remoteJid, msg.key.senderPn || msg.key.remoteJidAlt || "");
+        continue;
+      }
       const doc = m.documentMessage || m.documentWithCaptionMessage?.message?.documentMessage;
       if (doc) queue = queue.then(() => handleFile(sock, msg, doc, doc.caption || "")).catch(console.error);
       else await sock.sendMessage(msg.key.remoteJid, { text: "Kirim file-nya: Data Ops, Current, DPD 1-30, 31-60, 61-90, atau KP Daily." });
