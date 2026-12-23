@@ -1,5 +1,5 @@
 // Pasang di Apps Script milik sheet Monitoring Blega.
-// Script Properties: TOKEN = sama dengan SHEET_WEBHOOK_TOKEN di Railway.
+// Tanpa token: URL Web app harus dirahasiakan, siapa pun yang tahu URL-nya bisa menulis data.
 const RULES = {
   'NGMIS Daily': { guard: true }, 'Current Update': { guard: true },
   '1-30 Update': {}, '31-60 Update': {}, '61-90 Update': {}, 'KP Daily': {}
@@ -9,8 +9,6 @@ function doPost(e) {
   const lock = LockService.getScriptLock();
   try {
     const p = JSON.parse(e.postData.contents);
-    const token = PropertiesService.getScriptProperties().getProperty('TOKEN');
-    if (!token || p.token !== token) throw new Error('Token salah');
     lock.waitLock(60000);
     return json_(update_(p));
   } catch (err) {

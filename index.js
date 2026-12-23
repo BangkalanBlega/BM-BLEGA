@@ -7,11 +7,11 @@ import XLSX from "xlsx";
 import { makeWASocket, useMultiFileAuthState, DisconnectReason, downloadMediaMessage, fetchLatestWaWebVersion } from "@whiskeysockets/baileys";
 import { TARGETS, detectType, onlyBlega } from "./lib.js";
 
-const { SHEET_WEBHOOK_URL, SHEET_WEBHOOK_TOKEN, ALLOWED_PHONES = "", ADMIN_TOKEN = "", PORT = 3000 } = process.env;
+const { SHEET_WEBHOOK_URL, ALLOWED_PHONES = "", ADMIN_TOKEN = "", PORT = 3000 } = process.env;
 const AUTH_DIR = process.env.AUTH_DIR || "/app/data/auth_info_baileys";
 const allowed = ALLOWED_PHONES.split(",").map((p) => p.replace(/\D/g, "").replace(/^0/, "62")).filter(Boolean);
-if (!SHEET_WEBHOOK_URL || !SHEET_WEBHOOK_TOKEN || !allowed.length || !ADMIN_TOKEN) {
-  console.error("Wajib diisi: SHEET_WEBHOOK_URL, SHEET_WEBHOOK_TOKEN, ALLOWED_PHONES, ADMIN_TOKEN");
+if (!SHEET_WEBHOOK_URL || !allowed.length || !ADMIN_TOKEN) {
+  console.error("Wajib diisi: SHEET_WEBHOOK_URL, ALLOWED_PHONES, ADMIN_TOKEN");
   process.exit(1);
 }
 
@@ -54,7 +54,7 @@ async function sendToSheet(body) {
   const res = await fetch(SHEET_WEBHOOK_URL, {
     method: "POST",
     headers: { "content-type": "text/plain;charset=utf-8" },
-    body: JSON.stringify({ ...body, token: SHEET_WEBHOOK_TOKEN }),
+    body: JSON.stringify(body),
     signal: AbortSignal.timeout(300_000),
   });
   const json = await res.json().catch(() => ({ ok: false, error: "Web app tidak membalas JSON. Cek deployment Apps Script." }));
