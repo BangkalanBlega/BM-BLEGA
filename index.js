@@ -15,6 +15,9 @@ if (!SHEET_WEBHOOK_URL || !allowed.length || !ADMIN_TOKEN) {
   process.exit(1);
 }
 
+// Error dari dalam Baileys (mis. "bad-request" saat minta ulang pesan yang gagal didekripsi) jangan sampai mematikan bot.
+process.on("unhandledRejection", (e) => console.error("Error diabaikan, bot tetap jalan:", e?.message || e));
+
 let latestQR = null;
 http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
