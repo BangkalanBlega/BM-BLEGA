@@ -222,8 +222,8 @@ export function page(key) {
   for (const def of GROUPS) {
     const g = gabung(s, def);
     repayment += !g
-      ? `<section><h2>Repayment ${def[0]}</h2><p>Belum ada file. Target ${persen(def[1])}.</p></section>`
-      : card("Repayment " + g.name, g.pct, !g.gap, hasil(g),
+      ? `<section><h2>${def[0]}</h2><p>Belum ada file. Target ${persen(def[1])}.</p></section>`
+      : card(g.name, g.pct, !g.gap, hasil(g),
         `${g.paid} dari ${g.n} loan bayar`,
         `Restruktur dikeluarkan: ${g.restru}${kurangFile(g).replace("\n", "<br>")}<br>` +
         [...new Set(g.files.map((d) => `${esc(d.periode)}, diperbarui ${at(d)}`))].join("<br>"), g.target, dropdown(g.name, bpRepayment(g.files, g.target)));
