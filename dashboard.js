@@ -103,47 +103,42 @@ export function command(text) {
 }
 const TITLE = "Monitoring Amartha Blega";
 const CSS = `
-:root{color-scheme:light dark;--bg:#f4f6f6;--card:#fff;--ink:#101a19;--muted:#6b7a78;--line:#e3ecea;--soft:#f3f7f6;--head:#0f4a43;--title:#0f4a43;--fill:#1f9d7f;--fill2:#32c499;--ok:#127a55;--short:#d92d20}
-@media(prefers-color-scheme:dark){:root{--bg:#0c1413;--card:#152220;--ink:#ecf4f2;--muted:#97aba7;--line:#2a3c39;--soft:#1b2b28;--head:#0f3d37;--title:#8fe0c8;--ok:#5fd0a0;--short:#ff8a80}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
-header{background:var(--head);color:#fff;padding:1.4rem 1rem 4.5rem}header>div,main{max-width:42rem;margin:0 auto}
-h1{font-size:1.45rem;line-height:1.3;margin:0}header p{margin:.1rem 0 0;opacity:.75}
-nav{display:inline-flex;gap:.25rem;margin-top:1rem;background:rgba(255,255,255,.12);border-radius:14px;padding:.25rem}
-nav button{border:0;border-radius:10px;padding:.55rem 1.1rem;background:none;color:#fff;font:600 .95rem system-ui,sans-serif;cursor:pointer}
-nav button[aria-selected=true]{background:#fff;color:#0f4a43}
-main{margin-top:-2.8rem;padding:0 .6rem 2rem}main>div:not([hidden]){display:grid;gap:.8rem}
-section{background:var(--card);border-radius:22px;padding:1.15rem;box-shadow:0 2px 10px rgba(15,74,67,.08);min-width:0}
-.top{display:flex;align-items:center;gap:1.1rem}.top>div:last-child{flex:1;min-width:0}
-.ring{flex:none;width:8rem;height:8rem;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--fill) calc(var(--p)*1%),var(--line) 0)}
-.ring span{width:6.2rem;height:6.2rem;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:1.35rem;font-weight:800;color:var(--title)}
-@media(max-width:26rem){.top{flex-direction:column;text-align:center}.top>div:last-child{width:100%}}
-h2{font-size:.9rem;font-weight:500;color:var(--muted);margin:0}
-.head{display:block;font-size:1.2rem;line-height:1.35;color:var(--title);margin:.35rem 0}
-.bar{position:relative;height:10px;background:var(--line);border-radius:99px;margin:.7rem 0 .4rem}
-.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--fill),var(--fill2));border-radius:99px}
-.bar u{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--ink)}
-.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin-top:1rem}
-.tiles div{background:var(--soft);border-radius:14px;padding:.65rem .7rem;min-width:0;overflow-wrap:anywhere}
-.tiles span{display:block;color:var(--muted);font-size:.8rem}.tiles b{font-size:clamp(.8rem,3.6vw,1rem)}
-.short{color:var(--short)}.ok{color:var(--ok)}p{margin:.4rem 0}
-small{display:block;color:var(--muted);font-size:.78rem;margin-top:.5rem}
-dl{margin:.8rem 0 0}dl div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 .5rem;border-bottom:1px solid var(--line);padding:.4rem 0}
-dt{color:var(--muted)}dd{margin:0;font-weight:600}dd span{font-weight:400;color:var(--muted)}
-details{margin-top:.9rem;border-top:1px solid var(--line);padding-top:.7rem}summary{cursor:pointer;font-weight:600;color:var(--title)}
-ul{list-style:none;padding:0;margin:.5rem 0 0}li{background:var(--soft);border-radius:14px;padding:.65rem .8rem;margin-top:.45rem}
-li div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 .75rem}em{font-style:normal;font-weight:600}li small{margin-top:.2rem}
+:root{color-scheme:light dark;--bg:#f1f2f4;--card:#fff;--ink:#10201f;--mute:#667675;--teal:#174c4a;--soft:#e3e9e8;--ok:#0f8a4b;--bad:#c4322b;--badbg:#fdeceb}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1817;--card:#182322;--ink:#eef4f3;--mute:#9bafad;--teal:#2a6f6b;--soft:#2b3a39;--ok:#4fd28c;--bad:#ff8a80;--badbg:#3a2321}}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 "Inter Tight",system-ui,sans-serif;font-variant-numeric:tabular-nums;padding:14px}
+.wrap{max-width:520px;margin:auto;display:grid;gap:10px}main>div:not([hidden]){display:grid;gap:10px}
+header,section,.tiles>div{background:var(--card);border-radius:16px;padding:16px;min-width:0}
+h1{font-size:21px;line-height:1.2}h2{font-size:16px}
+small,.mute{display:block;color:var(--mute);font-size:12px}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:14px}
+nav button{border:0;border-radius:10px;padding:10px;background:var(--soft);color:var(--ink);font:600 14px "Inter Tight",system-ui,sans-serif;cursor:pointer}
+nav button[aria-selected=true]{background:var(--teal);color:#fff}
+.pct{font-size:52px;font-weight:700;line-height:1.05;letter-spacing:-.02em;margin:2px 0}
+.gap{background:var(--badbg);color:var(--bad);border-radius:10px;padding:10px 12px;font-weight:700;font-size:17px;margin:12px 0 8px}
+.gap.ok{background:var(--soft);color:var(--ok)}
+.bar{position:relative;height:16px;margin:12px 0 6px;background:repeating-linear-gradient(90deg,var(--soft) 0 3px,transparent 3px 6px)}
+.bar i{position:absolute;inset:0 auto 0 0;background:repeating-linear-gradient(90deg,var(--teal) 0 3px,transparent 3px 6px)}
+.bar u{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--bad)}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tiles>div{padding:12px 10px;overflow-wrap:anywhere}.tiles b{display:block;font-size:clamp(12px,3.5vw,14px)}
+details{margin-top:12px;border-top:1px solid var(--soft);padding-top:12px}summary{cursor:pointer;font-weight:600}
+ul{list-style:none;padding:0}li{padding:12px 0;border-bottom:1px solid var(--soft)}li:last-child{border:0;padding-bottom:0}
+li>div:first-child{display:flex;justify-content:space-between;align-items:baseline;gap:8px}li>div:first-child>b{font-size:22px}
+li .bar{height:8px;margin:6px 0}em{font-style:normal;font-weight:600}.short{color:var(--bad)}.ok{color:var(--ok)}
+p{margin:6px 0}
 `;
 const kurang = (n, target, paid) => Math.max(0, Math.ceil((n * target) / 100 - 1e-9) - paid);
 const status = (ok, text) => `<em class="${ok ? "ok" : "short"}">${text}</em>`;
-const baris = (nama, hasilBp, rincian) => `<li><div><strong>${esc(nama)}</strong>${hasilBp}</div><small>${rincian}</small></li>`;
+const batang = (ratio, mark) => `<div class="bar"><i style="width:${Math.min(ratio, 100)}%"></i>${mark ? `<u style="left:${mark}%"></u>` : ""}</div>`;
+// ratio null = BP tanpa target disb
+const baris = (nama, ratio, mark, hasilBp, rincian) => `<li><div><strong>${esc(nama)}</strong><b>${ratio === null ? "-" : persen(ratio)}</b></div>${ratio === null ? "" : batang(ratio, mark)}<div>${hasilBp}</div><small>${rincian}</small></li>`;
 const dropdown = (id, isi) => `<details data-k="${id}"><summary>Lihat per BP</summary>${isi}</details>`;
 const KIRIM_ULANG = "<p>Rincian BP belum ada. Kirim ulang filenya lewat WhatsApp.</p>";
 
-function card(title, ratio, ok, pct, headline, tiles, note, mark, extra = "") {
-  const lebar = Math.min(ratio, 100);
-  const kotak = tiles.map(([nama, nilai, kelas = ""]) => `<div><span>${nama}</span><b class="${kelas}">${nilai}</b></div>`).join("");
-  return `<section><div class="top"><div class="ring" style="--p:${lebar}"><span>${pct}</span></div><div><h2>${title}</h2><strong class="head">${headline}</strong><div class="bar"><i style="width:${lebar}%"></i>${mark ? `<u style="left:${mark}%"></u>` : ""}</div><small>${mark ? "Bar: pencapaian terhadap total base. Garis: target." : "Bar: pencapaian terhadap target."}</small></div></div><div class="tiles">${kotak}</div><small>${note}</small>${extra}</section>`;
+function card(title, ratio, ok, head, detail, note, mark, extra = "") {
+  const pct = ratio === null ? "-" : persen(ratio);
+  return `<section><h2>${title}</h2><div class="pct">${pct}</div><p class="mute">${detail}</p>${batang(ratio || 0, mark)}${mark ? `<small>Garis merah: target ${persen(mark)}</small>` : ""}<div class="gap ${ok ? "ok" : ""}">${head}</div><small>${note}</small>${extra}</section>`;
 }
 
 function bpDisb(k, target) {
@@ -158,9 +153,9 @@ function bpDisb(k, target) {
   ];
   return `<ul>${semua.map((v) => {
     const c = capaiDisb(v);
-    return baris(v.nama,
+    return baris(v.nama, v.t ? (c.rp / v.t) * 100 : null, undefined,
       !v.t ? "<em>Tanpa target disb</em>" : status(c.rp >= v.t, c.rp >= v.t ? "Target tercapai" : "Kurang " + rp(v.t - c.rp)),
-      `${v.t ? `${persen((c.rp / v.t) * 100)}: ${rp(c.rp)} dari ${rp(v.t)}` : `${rp(c.rp)} tercapai`} (${c.n} pinjaman)<br>Cair ${rp(v.cair.rp)} (${v.cair.n}), menunggu cair ${rp(v.tunggu.rp)} (${v.tunggu.n}), gagal ${rp(v.gagal.rp)} (${v.gagal.n})`);
+      `${v.t ? `${rp(c.rp)} dari ${rp(v.t)}` : `${rp(c.rp)} tercapai`} (${c.n} pinjaman)<br>Cair ${rp(v.cair.rp)} (${v.cair.n}), menunggu cair ${rp(v.tunggu.rp)} (${v.tunggu.n}), gagal ${rp(v.gagal.rp)} (${v.gagal.n})`);
   }).join("")}</ul>`;
 }
 
@@ -176,8 +171,8 @@ function bpRepayment(files, target) {
   if (!m.size) return KIRIM_ULANG;
   const list = [...m.values()].map((v) => ({ ...v, gap: kurang(v.n, target, v.paid) })).sort((a, b) => b.gap - a.gap);
   return (files.some((f) => !f.bp) ? "<p>Sebagian file belum punya rincian BP. Kirim ulang lewat WhatsApp.</p>" : "") +
-    `<ul>${list.map((v) => baris(v.nama, status(!v.gap, v.gap ? `Kurang ${v.gap} loan` : "Target tercapai"),
-      `${persen(v.n ? (v.paid / v.n) * 100 : 0)}: ${v.paid} dari ${v.n} loan bayar. Restruktur dikeluarkan: ${v.restru}`)).join("")}</ul>`;
+    `<ul>${list.map((v) => baris(v.nama, v.n ? (v.paid / v.n) * 100 : 0, target, status(!v.gap, v.gap ? `Kurang ${v.gap} loan` : "Target tercapai"),
+      `${v.paid} dari ${v.n} loan bayar. Restruktur dikeluarkan: ${v.restru}`)).join("")}</ul>`;
 }
 
 const SCRIPT = `
@@ -206,25 +201,22 @@ export function page(key) {
   const c = k ? capaiDisb(k).rp : 0;
   const disb = !k
     ? '<section><h2>Disbursement</h2><p>Belum ada file KP Daily.</p></section>'
-    : card("Disbursement", t ? (c / t) * 100 : 0, t && c >= t,
-      t ? persen((c / t) * 100) : "-",
-      t ? `Tercapai ${persen((c / t) * 100)} dari target 100%` : "Target belum diisi. Ketik di WhatsApp: target disb 800jt",
-      [["Tercapai", rp(c)], ["Target", t ? rp(t) : "Belum diisi"],
-        ["Kurang", !t ? "-" : c >= t ? "Target tercapai" : rp(t - c), t && c >= t ? "ok" : "short"]],
+    : card("Pencapaian disbursement", t ? (c / t) * 100 : null, t && c >= t,
+      !t ? "Target belum diisi" : c >= t ? "Target tercapai" : "Kurang " + rp(t - c),
+      t ? `${rp(c)} dari ${rp(t)}` : `${rp(c)} tercapai. Ketik di WhatsApp: target disb 800jt`,
       `${esc(k.periode)}, diperbarui ${at(k)}`, undefined,
-      `<dl>${[["Cair", k.cair], ["Menunggu cair", k.tunggu], ["Gagal", k.gagal]]
-        .map(([nama, v]) => `<div><dt>${nama}</dt><dd>${rp(v.rp)} <span>(${v.n})</span></dd></div>`).join("")}</dl>` + dropdown("disb", bpDisb(k, t)));
+      dropdown("disb", bpDisb(k, t))) +
+      `<div class="tiles">${[["Cair", k.cair], ["Menunggu cair", k.tunggu], ["Gagal", k.gagal]]
+        .map(([nama, v]) => `<div><small>${nama}</small><b>${rp(v.rp)}</b><small>${v.n} pinjaman</small></div>`).join("")}</div>`;
   let repayment = "";
   for (const def of GROUPS) {
     const g = gabung(s, def);
     repayment += !g
       ? `<section><h2>Repayment ${def[0]}</h2><p>Belum ada file. Target ${persen(def[1])}.</p></section>`
-      : card("Repayment " + g.name, g.pct, !g.gap, persen(g.pct),
-        `Tercapai ${persen(g.pct)} dari target ${persen(g.target)}`,
-        [["Tercapai", `${g.paid} loan`], ["Target", persen(g.target)],
-          ["Kurang", g.gap ? `${g.gap} loan` : "Target tercapai", g.gap ? "short" : "ok"]],
-        `${g.paid} dari ${g.n} loan bayar. Restruktur dikeluarkan: ${g.restru}${kurangFile(g).replace("\n", "<br>")}<br>` +
+      : card("Repayment " + g.name, g.pct, !g.gap, hasil(g),
+        `${g.paid} dari ${g.n} loan bayar`,
+        `Restruktur dikeluarkan: ${g.restru}${kurangFile(g).replace("\n", "<br>")}<br>` +
         [...new Set(g.files.map((d) => `${esc(d.periode)}, diperbarui ${at(d)}`))].join("<br>"), g.target, dropdown(g.name, bpRepayment(g.files, g.target)));
   }
-  return `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${TITLE}</title><style>${CSS}</style><header><div><h1>${TITLE}</h1><p>Growth &amp; Quality</p><nav><button type="button" data-tab="disb">Disbursement</button><button type="button" data-tab="repayment">Repayment</button></nav></div></header><main><div id="tab-disb">${disb}</div><div id="tab-repayment" hidden>${repayment}</div></main><script>${SCRIPT}</script></html>`;
+  return `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${TITLE}</title><link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;600;700&display=swap" rel="stylesheet"><style>${CSS}</style><div class="wrap"><header><h1>${TITLE}</h1><p class="mute">Growth &amp; Quality</p><nav><button type="button" data-tab="disb">Disbursement</button><button type="button" data-tab="repayment">Repayment</button></nav></header><main><div id="tab-disb">${disb}</div><div id="tab-repayment" hidden>${repayment}</div></main></div><script>${SCRIPT}</script></html>`;
 }
