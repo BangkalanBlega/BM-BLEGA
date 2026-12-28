@@ -6,7 +6,7 @@ const FILE = process.env.DASHBOARD_FILE || "/app/data/dashboard.json";
 // [nama, target %, jenis file yang digabung]
 const GROUPS = [["Current", 98.5, ["current"]], ["DPD 1-30", 55, ["dpd1_30"]], ["DPD 31-90", 13, ["dpd31_60", "dpd61_90"]]];
 const groupOf = (type) => GROUPS.find((g) => g[2].includes(type));
-const persen = (v) => v.toLocaleString("id-ID", { maximumFractionDigits: 1 }) + "%";
+const persen = (v) => v.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "%";
 const load = () => { try { return JSON.parse(fs.readFileSync(FILE, "utf8")); } catch { return {}; } };
 const save = (s) => fs.writeFileSync(FILE, JSON.stringify(s));
 const num = (v) => Number(String(v ?? "").replace(/,/g, "")) || 0;
@@ -80,8 +80,29 @@ export function command(text) {
   save({ ...load(), targetDisb: value });
   return `Target disb disimpan: ${rp(value)}`;
 }
-function card(title, ratio, ok, head, detail, note, mark) {
-  return `<section><h2>${title}</h2><b class="${ok ? "ok" : "short"}">${head}</b><div class="bar"><i style="width:${Math.min(ratio, 100)}%"></i>${mark ? `<u style="left:${mark}%"></u>` : ""}</div><p>${detail}</p><small>${note}</small></section>`;
+const TITLE = "Monitoring Amartha Blega";
+const CSS = `
+:root{color-scheme:light dark;--bg:#f6f4f8;--card:#fff;--ink:#231a2b;--muted:#6d6375;--line:#e7e1ec;--fill:#7a2a8f;--ok:#157a52;--short:#b0480a}
+@media(prefers-color-scheme:dark){:root{--bg:#151019;--card:#201926;--ink:#f0eaf4;--muted:#ab9fb5;--line:#362c3f;--fill:#c78ad8;--ok:#5fd0a0;--short:#f2a35c}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:44rem;padding:1.25rem 1rem 2rem;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{border-left:4px solid var(--fill);padding-left:.75rem;margin-bottom:1.25rem}
+h1{font-size:1.3rem;line-height:1.25;margin:0}header p{margin:0;color:var(--muted);font-size:.85rem}
+main{display:grid;gap:.75rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,12.5rem),1fr))}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:1rem}
+section.utama{grid-column:1/-1;padding:1.25rem}
+h2{font-size:.9rem;font-weight:600;color:var(--muted);margin:0 0 .25rem}
+b{display:block;font-size:1.5rem;line-height:1.25;letter-spacing:-.01em}.utama b{font-size:2.1rem}
+.short{color:var(--short)}.ok{color:var(--ok)}
+.bar{position:relative;height:8px;background:var(--line);border-radius:99px;margin:.75rem 0}
+.bar i{display:block;height:100%;background:var(--fill);border-radius:99px}
+.bar u{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--ink)}
+p{margin:.4rem 0}small{display:block;color:var(--muted);font-size:.78rem;margin-top:.6rem}
+dl{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;margin:.9rem 0 0;padding-top:.8rem;border-top:1px solid var(--line)}
+dt{color:var(--muted);font-size:.8rem}dd{margin:0;font-weight:600}dd span{font-weight:400;color:var(--muted)}
+`;
+function card(title, ratio, ok, head, detail, note, mark, extra = "") {
+  return `<section${extra ? ' class="utama"' : ""}><h2>${title}</h2><b class="${ok ? "ok" : "short"}">${head}</b><div class="bar"><i style="width:${Math.min(ratio, 100)}%"></i>${mark ? `<u style="left:${mark}%"></u>` : ""}</div><p>${detail}</p>${extra}<small>${note}</small></section>`;
 }
 export function page(key) {
   const s = load();
@@ -91,11 +112,13 @@ export function page(key) {
   const t = s.targetDisb || 0;
   const c = k ? capaiDisb(k).rp : 0;
   let body = !k
-    ? "<section><h2>Disbursement</h2><p>Belum ada file KP Daily.</p></section>"
+    ? '<section class="utama"><h2>Disbursement</h2><p>Belum ada file KP Daily.</p></section>'
     : card("Disbursement", t ? (c / t) * 100 : 0, t && c >= t,
       !t ? "Target belum diisi" : c >= t ? "Target tercapai" : "Kurang " + rp(t - c),
       t ? `${persen((c / t) * 100)}: ${rp(c)} dari ${rp(t)}` : `${rp(c)} tercapai. Ketik di WhatsApp: target disb 800jt`,
-      `Cair ${rp(k.cair.rp)} (${k.cair.n}), menunggu cair ${rp(k.tunggu.rp)} (${k.tunggu.n}), gagal ${rp(k.gagal.rp)} (${k.gagal.n}).<br>${esc(k.periode)}, diperbarui ${at(k)}`);
+      `${esc(k.periode)}, diperbarui ${at(k)}`, undefined,
+      `<dl>${[["Cair", k.cair], ["Menunggu cair", k.tunggu], ["Gagal", k.gagal]]
+        .map(([nama, v]) => `<div><dt>${nama}</dt><dd>${rp(v.rp)} <span>(${v.n})</span></dd></div>`).join("")}</dl>`);
   for (const def of GROUPS) {
     const g = gabung(s, def);
     body += !g
@@ -103,13 +126,7 @@ export function page(key) {
       : card("Penagihan " + g.name, g.pct, !g.gap, hasil(g),
         `${persen(g.pct)} dari target ${persen(g.target)}: ${g.paid} dari ${g.n} loan bayar`,
         `Restruktur dikeluarkan: ${g.restru}${kurangFile(g).replace("\n", "<br>")}<br>` +
-        g.files.map((d) => `${esc(d.periode)}, diperbarui ${at(d)}`).join("<br>"), g.target);
+        [...new Set(g.files.map((d) => `${esc(d.periode)}, diperbarui ${at(d)}`))].join("<br>"), g.target);
   }
-  return `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="60"><title>Pencapaian Blega</title><style>
-:root{--bg:#e9f0ee;--card:#fff;--ink:#132a2c;--line:#d3dedb;--fill:#0f6b62;--short:#a94b06;color-scheme:light dark}
-@media(prefers-color-scheme:dark){:root{--bg:#0e191b;--card:#172528;--ink:#e4eeec;--line:#2c4044;--fill:#4fc3b5;--short:#f0a24e}}
-body{margin:0 auto;max-width:34rem;padding:1rem;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
-section{background:var(--card);border-radius:14px;padding:1rem;margin-top:.9rem}h1{font-size:1.25rem;margin:0}h2{font-size:1rem;margin:0 0 .3rem}
-b{font-size:1.6rem}.short{color:var(--short)}.ok{color:var(--fill)}.bar{position:relative;height:14px;background:var(--line);border-radius:3px;margin-top:.5rem}.bar i{display:block;height:100%;background:var(--fill);border-radius:3px}.bar u{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}p{margin:.4rem 0}small{opacity:.75}
-</style><h1>Pencapaian Blega</h1>${body}</html>`;
+  return `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="60"><title>${TITLE}</title><style>${CSS}</style><header><h1>${TITLE}</h1><p>Disbursement dan penagihan</p></header><main>${body}</main></html>`;
 }
