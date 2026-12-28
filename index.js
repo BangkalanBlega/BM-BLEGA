@@ -6,6 +6,7 @@ import QRCode from "qrcode";
 import XLSX from "xlsx";
 import { makeWASocket, useMultiFileAuthState, DisconnectReason, downloadMediaMessage, fetchLatestWaWebVersion } from "@whiskeysockets/baileys";
 import { TARGETS, detectType, onlyBlega } from "./lib.js";
+const dash = await import("./dashboard.js").catch((e) => (console.error("Dashboard nonaktif:", e.message), null));
 
 const { SHEET_WEBHOOK_URL, ALLOWED_PHONES = "", ADMIN_TOKEN = "", PORT = 3000 } = process.env;
 const AUTH_DIR = process.env.AUTH_DIR || "/app/data/auth_info_baileys";
@@ -26,6 +27,13 @@ http.createServer(async (req, res) => {
     return res.end(latestQR
       ? `<meta http-equiv="refresh" content="15"><img src="${await QRCode.toDataURL(latestQR)}">`
       : "Sudah terhubung, atau QR belum siap.");
+  }
+  if (url.pathname === "/dashboard") {
+    try {
+      const html = dash?.page(url.searchParams.get("key"));
+      res.writeHead(html ? 200 : 403, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+      return res.end(html || "Kunci salah. Kirim pesan 'dashboard' ke bot untuk minta link.");
+    } catch (e) { console.error(e); res.writeHead(500); return res.end("Dashboard error"); }
   }
   res.end("Bot Blega aktif");
 }).listen(PORT);
@@ -80,6 +88,7 @@ async function handleFile(sock, msg, doc, caption) {
     const data = onlyBlega(table);
     const target = TARGETS[type];
     const r = await sendToSheet({ tab: target.tab, header: data.header, rows: data.rows, cutoff: data.cutoff, force: /\bpaksa\b/i.test(caption) });
+    try { const info = dash?.record(type, data); if (info) await reply(info); } catch (e) { console.error("Dashboard:", e.message); }
     await reply(`✅ *${target.label} Blega ter-update*\nTab: ${target.tab}\nBaris: ${r.written} (sebelumnya ${r.previous})` +
       (data.cutoff ? `\nCutoff: ${data.cutoff}` : "") +
       (data.dropped ? `\nDibuang (bukan Blega/cutoff lama): ${data.dropped}` : "") +
@@ -119,7 +128,11 @@ async function start() {
       }
       const doc = m.documentMessage || m.documentWithCaptionMessage?.message?.documentMessage;
       if (doc) queue = queue.then(() => handleFile(sock, msg, doc, doc.caption || "")).catch(console.error);
-      else await sock.sendMessage(msg.key.remoteJid, { text: "Kirim file-nya: Data Ops, Current, DPD 1-30, 31-60, 61-90, atau KP Daily." });
+      else {
+        let out = null;
+        try { out = dash?.command(m.conversation || m.extendedTextMessage?.text || ""); } catch (e) { console.error("Dashboard:", e.message); }
+        await sock.sendMessage(msg.key.remoteJid, { text: out || "Kirim file-nya: Data Ops, Current, DPD 1-30, 31-60, 61-90, atau KP Daily. Atau ketik: dashboard, target disb 800jt" });
+      }
     }
   });
 }
