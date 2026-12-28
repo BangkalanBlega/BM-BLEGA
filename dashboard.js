@@ -103,28 +103,36 @@ export function command(text) {
 }
 const TITLE = "Monitoring Amartha Blega";
 const CSS = `
-:root{color-scheme:light dark;--bg:#f3f3fa;--card:#fff;--ink:#14144a;--muted:#6b6b8c;--line:#e6e6f2;--head:#10105c;--fill:linear-gradient(90deg,#3b3be8,#7b4dea);--ok:#127a55;--short:#b0480a}
-@media(prefers-color-scheme:dark){:root{--bg:#0c0c1f;--card:#17172f;--ink:#eeeefa;--muted:#a3a3c4;--line:#2b2b4a;--head:#1b1b6b;--ok:#5fd0a0;--short:#f2a35c}}
+:root{color-scheme:light dark;--bg:#f4f6f6;--card:#fff;--ink:#101a19;--muted:#6b7a78;--line:#e3ecea;--soft:#f3f7f6;--head:#0f4a43;--title:#0f4a43;--fill:#1f9d7f;--fill2:#32c499;--ok:#127a55;--short:#d92d20}
+@media(prefers-color-scheme:dark){:root{--bg:#0c1413;--card:#152220;--ink:#ecf4f2;--muted:#97aba7;--line:#2a3c39;--soft:#1b2b28;--head:#0f3d37;--title:#8fe0c8;--ok:#5fd0a0;--short:#ff8a80}}
 *{box-sizing:border-box}
-body{margin:0 auto;max-width:46rem;padding:1rem .75rem 2rem;background:var(--bg);color:var(--ink);font:14px/1.5 "Poppins",system-ui,sans-serif;font-variant-numeric:tabular-nums}
-header{background:var(--head);color:#fff;border-radius:22px;padding:1.25rem 1.25rem 3rem}
-h1{font-size:1.3rem;line-height:1.3;margin:0}header p{margin:.15rem 0 0;font-size:.85rem;opacity:.75}
-nav{position:relative;display:flex;gap:.3rem;margin:-2rem .75rem .75rem;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:.3rem}
-nav button{flex:1;border:0;border-radius:99px;padding:.55rem;background:none;color:var(--muted);font:600 .9rem inherit;font-family:inherit;cursor:pointer}
-nav button[aria-selected=true]{background:var(--fill);color:#fff}
-main{margin:0 .75rem}main>div:not([hidden]){display:grid;gap:.75rem}
-details{margin-top:.8rem;border-top:1px solid var(--line);padding-top:.6rem}summary{cursor:pointer;font-weight:600}
-ul{list-style:none;padding:0;margin:.5rem 0 0}li{border:1px solid var(--line);border-radius:10px;padding:.55rem .7rem;margin-top:.4rem}
-li div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 .75rem}em{font-style:normal;font-weight:600}li small{margin-top:.2rem}
-section{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:1rem;box-shadow:0 6px 18px rgba(16,16,92,.07)}
-h2{font-size:.85rem;font-weight:600;color:var(--muted);margin:0 0 .25rem}
-b{display:block;font-size:1.4rem;line-height:1.3}.short{color:var(--short)}.ok{color:var(--ok)}
-.bar{position:relative;height:8px;background:var(--line);border-radius:99px;margin:.7rem 0}
-.bar i{display:block;height:100%;background:var(--fill);border-radius:99px}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+header{background:var(--head);color:#fff;padding:1.4rem 1rem 4.5rem}header>div,main{max-width:42rem;margin:0 auto}
+h1{font-size:1.45rem;line-height:1.3;margin:0}header p{margin:.1rem 0 0;opacity:.75}
+nav{display:inline-flex;gap:.25rem;margin-top:1rem;background:rgba(255,255,255,.12);border-radius:14px;padding:.25rem}
+nav button{border:0;border-radius:10px;padding:.55rem 1.1rem;background:none;color:#fff;font:600 .95rem system-ui,sans-serif;cursor:pointer}
+nav button[aria-selected=true]{background:#fff;color:#0f4a43}
+main{margin-top:-2.8rem;padding:0 .6rem 2rem}main>div:not([hidden]){display:grid;gap:.8rem}
+section{background:var(--card);border-radius:22px;padding:1.15rem;box-shadow:0 2px 10px rgba(15,74,67,.08);min-width:0}
+.top{display:flex;align-items:center;gap:1.1rem}.top>div:last-child{flex:1;min-width:0}
+.ring{flex:none;width:8rem;height:8rem;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--fill) calc(var(--p)*1%),var(--line) 0)}
+.ring span{width:6.2rem;height:6.2rem;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:1.35rem;font-weight:800;color:var(--title)}
+@media(max-width:26rem){.top{flex-direction:column;text-align:center}.top>div:last-child{width:100%}}
+h2{font-size:.9rem;font-weight:500;color:var(--muted);margin:0}
+.head{display:block;font-size:1.2rem;line-height:1.35;color:var(--title);margin:.35rem 0}
+.bar{position:relative;height:10px;background:var(--line);border-radius:99px;margin:.7rem 0 .4rem}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--fill),var(--fill2));border-radius:99px}
 .bar u{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--ink)}
-p{margin:.4rem 0}small{display:block;color:var(--muted);font-size:.75rem;margin-top:.6rem}
-dl{margin:.6rem 0 0}dl div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 .5rem;border:1px solid var(--line);border-radius:9px;padding:.25rem .6rem;margin-top:.3rem;font-size:.8rem}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin-top:1rem}
+.tiles div{background:var(--soft);border-radius:14px;padding:.65rem .7rem;min-width:0;overflow-wrap:anywhere}
+.tiles span{display:block;color:var(--muted);font-size:.8rem}.tiles b{font-size:clamp(.8rem,3.6vw,1rem)}
+.short{color:var(--short)}.ok{color:var(--ok)}p{margin:.4rem 0}
+small{display:block;color:var(--muted);font-size:.78rem;margin-top:.5rem}
+dl{margin:.8rem 0 0}dl div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 .5rem;border-bottom:1px solid var(--line);padding:.4rem 0}
 dt{color:var(--muted)}dd{margin:0;font-weight:600}dd span{font-weight:400;color:var(--muted)}
+details{margin-top:.9rem;border-top:1px solid var(--line);padding-top:.7rem}summary{cursor:pointer;font-weight:600;color:var(--title)}
+ul{list-style:none;padding:0;margin:.5rem 0 0}li{background:var(--soft);border-radius:14px;padding:.65rem .8rem;margin-top:.45rem}
+li div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 .75rem}em{font-style:normal;font-weight:600}li small{margin-top:.2rem}
 `;
 const kurang = (n, target, paid) => Math.max(0, Math.ceil((n * target) / 100 - 1e-9) - paid);
 const status = (ok, text) => `<em class="${ok ? "ok" : "short"}">${text}</em>`;
@@ -132,8 +140,10 @@ const baris = (nama, hasilBp, rincian) => `<li><div><strong>${esc(nama)}</strong
 const dropdown = (id, isi) => `<details data-k="${id}"><summary>Lihat per BP</summary>${isi}</details>`;
 const KIRIM_ULANG = "<p>Rincian BP belum ada. Kirim ulang filenya lewat WhatsApp.</p>";
 
-function card(title, ratio, ok, head, detail, note, mark, extra = "") {
-  return `<section><h2>${title}</h2><b class="${ok ? "ok" : "short"}">${head}</b><div class="bar"><i style="width:${Math.min(ratio, 100)}%"></i>${mark ? `<u style="left:${mark}%"></u>` : ""}</div><p>${detail}</p><small>${note}</small>${extra}</section>`;
+function card(title, ratio, ok, pct, headline, tiles, note, mark, extra = "") {
+  const lebar = Math.min(ratio, 100);
+  const kotak = tiles.map(([nama, nilai, kelas = ""]) => `<div><span>${nama}</span><b class="${kelas}">${nilai}</b></div>`).join("");
+  return `<section><div class="top"><div class="ring" style="--p:${lebar}"><span>${pct}</span></div><div><h2>${title}</h2><strong class="head">${headline}</strong><div class="bar"><i style="width:${lebar}%"></i>${mark ? `<u style="left:${mark}%"></u>` : ""}</div><small>${mark ? "Bar: pencapaian terhadap total base. Garis: target." : "Bar: pencapaian terhadap target."}</small></div></div><div class="tiles">${kotak}</div><small>${note}</small>${extra}</section>`;
 }
 
 function bpDisb(k, target) {
@@ -197,8 +207,10 @@ export function page(key) {
   const disb = !k
     ? '<section><h2>Disbursement</h2><p>Belum ada file KP Daily.</p></section>'
     : card("Disbursement", t ? (c / t) * 100 : 0, t && c >= t,
-      !t ? "Target belum diisi" : c >= t ? "Target tercapai" : "Kurang " + rp(t - c),
-      t ? `${persen((c / t) * 100)}: ${rp(c)} dari ${rp(t)}` : `${rp(c)} tercapai. Ketik di WhatsApp: target disb 800jt`,
+      t ? persen((c / t) * 100) : "-",
+      t ? `Tercapai ${persen((c / t) * 100)} dari target 100%` : "Target belum diisi. Ketik di WhatsApp: target disb 800jt",
+      [["Tercapai", rp(c)], ["Target", t ? rp(t) : "Belum diisi"],
+        ["Kurang", !t ? "-" : c >= t ? "Target tercapai" : rp(t - c), t && c >= t ? "ok" : "short"]],
       `${esc(k.periode)}, diperbarui ${at(k)}`, undefined,
       `<dl>${[["Cair", k.cair], ["Menunggu cair", k.tunggu], ["Gagal", k.gagal]]
         .map(([nama, v]) => `<div><dt>${nama}</dt><dd>${rp(v.rp)} <span>(${v.n})</span></dd></div>`).join("")}</dl>` + dropdown("disb", bpDisb(k, t)));
@@ -207,10 +219,12 @@ export function page(key) {
     const g = gabung(s, def);
     repayment += !g
       ? `<section><h2>Repayment ${def[0]}</h2><p>Belum ada file. Target ${persen(def[1])}.</p></section>`
-      : card("Repayment " + g.name, g.pct, !g.gap, hasil(g),
-        `${persen(g.pct)} dari target ${persen(g.target)}: ${g.paid} dari ${g.n} loan bayar`,
-        `Restruktur dikeluarkan: ${g.restru}${kurangFile(g).replace("\n", "<br>")}<br>` +
+      : card("Repayment " + g.name, g.pct, !g.gap, persen(g.pct),
+        `Tercapai ${persen(g.pct)} dari target ${persen(g.target)}`,
+        [["Tercapai", `${g.paid} loan`], ["Target", persen(g.target)],
+          ["Kurang", g.gap ? `${g.gap} loan` : "Target tercapai", g.gap ? "short" : "ok"]],
+        `${g.paid} dari ${g.n} loan bayar. Restruktur dikeluarkan: ${g.restru}${kurangFile(g).replace("\n", "<br>")}<br>` +
         [...new Set(g.files.map((d) => `${esc(d.periode)}, diperbarui ${at(d)}`))].join("<br>"), g.target, dropdown(g.name, bpRepayment(g.files, g.target)));
   }
-  return `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${TITLE}</title><style>${CSS}</style><header><h1>${TITLE}</h1><p>Disbursement dan repayment</p></header><nav><button type="button" data-tab="disb">Disbursement</button><button type="button" data-tab="repayment">Repayment</button></nav><main><div id="tab-disb">${disb}</div><div id="tab-repayment" hidden>${repayment}</div></main><script>${SCRIPT}</script></html>`;
+  return `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${TITLE}</title><style>${CSS}</style><header><div><h1>${TITLE}</h1><p>Growth &amp; Quality</p><nav><button type="button" data-tab="disb">Disbursement</button><button type="button" data-tab="repayment">Repayment</button></nav></div></header><main><div id="tab-disb">${disb}</div><div id="tab-repayment" hidden>${repayment}</div></main><script>${SCRIPT}</script></html>`;
 }
