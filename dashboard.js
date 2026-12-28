@@ -82,27 +82,26 @@ export function command(text) {
 }
 const TITLE = "Monitoring Amartha Blega";
 const CSS = `
-:root{color-scheme:light dark;--bg:#f6f4f8;--card:#fff;--ink:#231a2b;--muted:#6d6375;--line:#e7e1ec;--fill:#7a2a8f;--ok:#157a52;--short:#b0480a}
-@media(prefers-color-scheme:dark){:root{--bg:#151019;--card:#201926;--ink:#f0eaf4;--muted:#ab9fb5;--line:#362c3f;--fill:#c78ad8;--ok:#5fd0a0;--short:#f2a35c}}
+:root{color-scheme:light dark;--bg:#f3f3fa;--card:#fff;--ink:#14144a;--muted:#6b6b8c;--line:#e6e6f2;--head:#10105c;--fill:linear-gradient(90deg,#3b3be8,#7b4dea);--ok:#127a55;--short:#b0480a}
+@media(prefers-color-scheme:dark){:root{--bg:#0c0c1f;--card:#17172f;--ink:#eeeefa;--muted:#a3a3c4;--line:#2b2b4a;--head:#1b1b6b;--ok:#5fd0a0;--short:#f2a35c}}
 *{box-sizing:border-box}
-body{margin:0 auto;max-width:44rem;padding:1.25rem 1rem 2rem;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
-header{border-left:4px solid var(--fill);padding-left:.75rem;margin-bottom:1.25rem}
-h1{font-size:1.3rem;line-height:1.25;margin:0}header p{margin:0;color:var(--muted);font-size:.85rem}
-main{display:grid;gap:.75rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,12.5rem),1fr))}
-section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:1rem}
-section.utama{grid-column:1/-1;padding:1.25rem}
-h2{font-size:.9rem;font-weight:600;color:var(--muted);margin:0 0 .25rem}
-b{display:block;font-size:1.5rem;line-height:1.25;letter-spacing:-.01em}.utama b{font-size:2.1rem}
-.short{color:var(--short)}.ok{color:var(--ok)}
-.bar{position:relative;height:8px;background:var(--line);border-radius:99px;margin:.75rem 0}
+body{margin:0 auto;max-width:46rem;padding:1rem .75rem 2rem;background:var(--bg);color:var(--ink);font:14px/1.5 "Poppins",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{background:var(--head);color:#fff;border-radius:22px;padding:1.25rem 1.25rem 3rem}
+h1{font-size:1.3rem;line-height:1.3;margin:0}header p{margin:.15rem 0 0;font-size:.85rem;opacity:.75}
+main{display:grid;gap:.75rem;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;margin:-2rem .75rem 0}
+@media(max-width:36rem){main{grid-template-columns:1fr}}
+section{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:1rem;box-shadow:0 6px 18px rgba(16,16,92,.07)}
+h2{font-size:.85rem;font-weight:600;color:var(--muted);margin:0 0 .25rem}
+b{display:block;font-size:1.4rem;line-height:1.3}.short{color:var(--short)}.ok{color:var(--ok)}
+.bar{position:relative;height:8px;background:var(--line);border-radius:99px;margin:.7rem 0}
 .bar i{display:block;height:100%;background:var(--fill);border-radius:99px}
 .bar u{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--ink)}
-p{margin:.4rem 0}small{display:block;color:var(--muted);font-size:.78rem;margin-top:.6rem}
-dl{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;margin:.9rem 0 0;padding-top:.8rem;border-top:1px solid var(--line)}
-dt{color:var(--muted);font-size:.8rem}dd{margin:0;font-weight:600}dd span{font-weight:400;color:var(--muted)}
+p{margin:.4rem 0}small{display:block;color:var(--muted);font-size:.75rem;margin-top:.6rem}
+dl{margin:.6rem 0 0}dl div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 .5rem;border:1px solid var(--line);border-radius:9px;padding:.25rem .6rem;margin-top:.3rem;font-size:.8rem}
+dt{color:var(--muted)}dd{margin:0;font-weight:600}dd span{font-weight:400;color:var(--muted)}
 `;
 function card(title, ratio, ok, head, detail, note, mark, extra = "") {
-  return `<section${extra ? ' class="utama"' : ""}><h2>${title}</h2><b class="${ok ? "ok" : "short"}">${head}</b><div class="bar"><i style="width:${Math.min(ratio, 100)}%"></i>${mark ? `<u style="left:${mark}%"></u>` : ""}</div><p>${detail}</p>${extra}<small>${note}</small></section>`;
+  return `<section><h2>${title}</h2><b class="${ok ? "ok" : "short"}">${head}</b><div class="bar"><i style="width:${Math.min(ratio, 100)}%"></i>${mark ? `<u style="left:${mark}%"></u>` : ""}</div><p>${detail}</p>${extra}<small>${note}</small></section>`;
 }
 export function page(key) {
   const s = load();
@@ -112,7 +111,7 @@ export function page(key) {
   const t = s.targetDisb || 0;
   const c = k ? capaiDisb(k).rp : 0;
   let body = !k
-    ? '<section class="utama"><h2>Disbursement</h2><p>Belum ada file KP Daily.</p></section>'
+    ? '<section><h2>Disbursement</h2><p>Belum ada file KP Daily.</p></section>'
     : card("Disbursement", t ? (c / t) * 100 : 0, t && c >= t,
       !t ? "Target belum diisi" : c >= t ? "Target tercapai" : "Kurang " + rp(t - c),
       t ? `${persen((c / t) * 100)}: ${rp(c)} dari ${rp(t)}` : `${rp(c)} tercapai. Ketik di WhatsApp: target disb 800jt`,
