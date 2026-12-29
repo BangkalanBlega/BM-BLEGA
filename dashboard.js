@@ -31,7 +31,9 @@ function perBp(rows, i, hitung) {
 
 // Nama kolom yang mungkin dipakai di file. Tambahkan di sini kalau nama kolom Anda beda.
 const KOLOM_MITRA = ["borrower_name", "client_name", "customer_name", "nama_mitra", "mitra_name", "nama_borrower", "nama_nasabah", "borrower_fullname", "mitra", "nama"];
-const KOLOM_KURANG = ["kurang_bayar", "overdue_amount", "total_overdue", "amount_overdue", "amount_due"];
+const KOLOM_KURANG = ["kurang_bayar", "overdue_amount", "total_overdue", "amount_overdue"];
+const KOLOM_ANGSURAN = ["angsuran", "nominal_angsuran", "total_angsuran", "installment", "installment_amount", "weekly_installment", "cicilan", "installment_due", "repayment_amount", "amount_due", "total_due"];
+const KOLOM_BAYAR = ["nominal_bayar", "jumlah_bayar", "total_bayar", "paid_amount", "amount_paid", "total_paid", "payment_amount", "total_payment"];
 const KOLOM_TGL = ["tanggal_cair", "tgl_cair", "disbursement_date", "disbursed_date", "disb_date", "tanggal_pencairan", "tgl_pencairan"];
 const cari = (head, daftar) => daftar.map((n) => head.indexOf(n)).find((i) => i >= 0) ?? -1;
 const iso = (d) => d.toISOString().slice(0, 10);
@@ -82,11 +84,23 @@ export function summarize(type, { header, rows }) {
     const aktif = list.filter((r) => !yes(r[x])); // loan restruktur dibuang
     return { n: aktif.length, paid: aktif.filter((r) => yes(r[p])).length, restru: list.length - aktif.length };
   };
-  const nm = cari(head, KOLOM_MITRA), ag = head.indexOf("agent_fullname"), kb = cari(head, KOLOM_KURANG);
-  const mitra = nm < 0 ? null : rows.filter((r) => !yes(r[x])).map((r) => [
-    rapi(r[nm]) || "Tanpa nama", (ag >= 0 && rapi(r[ag])) || "Tanpa nama", yes(r[p]) ? 1 : 0, kb < 0 ? 0 : num(r[kb]),
-  ]);
-  return { ...hitung(rows), mitra, kolom: nm < 0 ? head : undefined, bp: perBp(rows, ag, hitung) };
+  const nm = cari(head, KOLOM_MITRA), ag = head.indexOf("agent_fullname");
+  const ka = cari(head, KOLOM_ANGSURAN), kby = cari(head, KOLOM_BAYAR), kb = cari(head, KOLOM_KURANG);
+  const isi = (r, i) => (i < 0 || rapi(r[i]) === "" ? null : num(String(r[i]).replace(/rp|\s/gi, "")));
+  // [nama, BP, status, angsuran, dibayar, kurang]; null = tidak ada di file
+  const mitra = nm < 0 ? null : rows.filter((r) => !yes(r[x])).map((r) => {
+    const angsuran = isi(r, ka);
+    let bayar = isi(r, kby), sisa = isi(r, kb);
+    if (bayar === null && angsuran !== null && sisa !== null) bayar = Math.max(0, angsuran - sisa);
+    if (sisa === null && angsuran !== null && bayar !== null) sisa = Math.max(0, angsuran - bayar);
+    let st = yes(r[p]) ? "Bayar" : "Belum";
+    if (bayar > 0 && sisa > 0) st = "Kurang Bayar";
+    // tanpa kolom nominal bayar: yang belum bayar harus dikejar penuh
+    if (sisa === null && st === "Belum") sisa = angsuran;
+    return [rapi(r[nm]) || "Tanpa nama", (ag >= 0 && rapi(r[ag])) || "Tanpa nama", st, angsuran, bayar, sisa];
+  });
+  const perluKolom = nm < 0 || ka < 0 || (kby < 0 && kb < 0);
+  return { ...hitung(rows), mitra, kolom: perluKolom ? head : undefined, bp: perBp(rows, ag, hitung) };
 }
 function gabung(s, [name, target, types]) {
   const ada = types.filter((t) => s.data?.[t]);
@@ -114,8 +128,8 @@ export function record(type, data) {
   if (type === "kpDaily") {
     // catatan per hari, dipakai kalau file tidak punya kolom tanggal cair
     const periode = s.data[type].periode;
-    if (s.riwayatPeriode !== periode) { s.riwayat = {}; s.riwayatPeriode = periode; }
-    (s.riwayat ??= {})[hariIni()] = { cair: r.cair, tunggu: r.tunggu };
+    (s.riwayat ??= {})[hariIni()] = { cair: r.cair, tunggu: r.tunggu, periode };
+    if (r.harian) (s.arsip ??= {})[periode] = r.harian;
   }
   save(s);
   if (type !== "kpDaily") {
@@ -156,8 +170,8 @@ header,section,.tiles>div{background:var(--card);border-radius:16px;padding:16px
 h1{font-size:21px;line-height:1.2}h2{font-size:16px}
 small,.mute{display:block;color:var(--mute);font-size:12px}
 nav{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:14px}
-nav button{border:0;border-radius:10px;padding:10px 4px;background:var(--soft);color:var(--ink);font:600 14px "Inter Tight",system-ui,sans-serif;cursor:pointer}
-nav button[aria-selected=true]{background:var(--teal);color:#fff}
+nav button,.skala button{border:0;border-radius:10px;padding:10px 4px;background:var(--soft);color:var(--ink);font:600 14px "Inter Tight",system-ui,sans-serif;cursor:pointer}
+nav button[aria-selected=true],.skala button[aria-selected=true]{background:var(--teal);color:#fff}
 .pct{font-size:52px;font-weight:700;line-height:1.05;letter-spacing:-.02em;margin:2px 0}
 .gap{background:var(--badbg);color:var(--bad);border-radius:10px;padding:10px 12px;font-weight:700;font-size:17px;margin:12px 0 8px}
 .gap.ok{background:var(--soft);color:var(--ok)}
@@ -171,7 +185,13 @@ ul{list-style:none;padding:0}li{padding:12px 0;border-bottom:1px solid var(--sof
 li>div:first-child{display:flex;justify-content:space-between;align-items:baseline;gap:8px}li>div:first-child>b{font-size:22px}
 li .bar{height:8px;margin:6px 0}em{font-style:normal;font-weight:600}.short{color:var(--bad)}.ok{color:var(--ok)}
 p{margin:6px 0}
-.trend{display:flex;height:10px;margin:6px 0;background:var(--soft)}.trend i{background:var(--teal)}.trend s{background:#e0a030}
+.skala{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0}
+.legenda{display:flex;gap:14px;font-size:12px;color:var(--mute)}.legenda i,.legenda s{display:inline-block;width:10px;height:10px;margin-right:4px;background:var(--teal)}.legenda s{background:#e0a030}
+#grafik{display:flex;gap:6px;overflow-x:auto;margin-top:10px;padding-bottom:4px}
+#grafik button{flex:1 0 52px;max-width:90px;border:0;border-radius:8px;padding:4px 2px;background:none;color:var(--ink);cursor:pointer}
+#grafik button[aria-pressed=true]{background:var(--soft)}#grafik small{white-space:nowrap;font-size:11px}
+#grafik span{display:flex;flex-direction:column;justify-content:flex-end;height:140px;margin:4px 10px}#grafik i{background:var(--teal)}#grafik s{background:#e0a030}
+details.m{margin-top:0;padding:10px 0;border-top:1px solid var(--soft)}details.m summary{display:flex;justify-content:space-between;gap:8px}.warn{color:#c77d0a}
 .filter{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}label{display:grid;gap:4px;font-size:12px;color:var(--mute);min-width:0}
 input,select{width:100%;min-width:0;padding:9px;border-radius:10px;border:1px solid var(--soft);background:var(--card);color:var(--ink);font:16px system-ui,sans-serif}
 .isi{margin-top:10px}.full{grid-column:1/-1}
@@ -235,26 +255,29 @@ function bpRepayment(files, target) {
 
 const hariTgl = (tgl, opsi) => new Date(tgl + "T12:00:00+07:00").toLocaleDateString("id-ID", { timeZone: "Asia/Jakarta", ...opsi });
 
-function trend(k, riwayat = {}) {
-  let list, catatan;
+function trend(k, s) {
+  let list, snapshot = false, catatan;
   if (k.harian) {
-    list = [...k.harian].sort((a, b) => a.tgl.localeCompare(b.tgl));
-    catatan = "Berdasarkan kolom tanggal di file KP Daily.";
+    const semua = Object.values({ ...s.arsip, [k.periode]: k.harian }).flat();
+    list = semua.filter((v) => v.tgl).map((v) => ({ tgl: v.tgl, cair: v.cair, tunggu: v.tunggu }));
+    const tanpa = semua.length - list.length;
+    catatan = "Berdasarkan kolom tanggal di file KP Daily." + (tanpa ? " Pinjaman tanpa tanggal tidak masuk grafik." : "");
   } else {
-    const hari = Object.keys(riwayat).sort();
-    const beda = (a, b) => ({ n: a.n - (b?.n || 0), rp: a.rp - (b?.rp || 0) });
+    snapshot = true;
+    const riwayat = s.riwayat || {}, hari = Object.keys(riwayat).sort();
     list = hari.map((tgl, i) => {
-      const lalu = riwayat[hari[i - 1]];
-      return { tgl, awal: !lalu, cair: beda(riwayat[tgl].cair, lalu?.cair), tunggu: riwayat[tgl].tunggu };
+      const ini = riwayat[tgl];
+      let lalu = riwayat[hari[i - 1]];
+      if (lalu && lalu.periode !== ini.periode) lalu = undefined;
+      return { tgl, awal: !lalu, cair: { n: ini.cair.n - (lalu?.cair.n || 0), rp: ini.cair.rp - (lalu?.cair.rp || 0) }, tunggu: ini.tunggu };
     });
-    catatan = "File tidak punya kolom tanggal cair, jadi dihitung dari selisih tiap kiriman. Cair = tambahan sejak kiriman sebelumnya, menunggu cair = posisi saat itu. Baris pertama adalah total awal.";
+    catatan = "File tidak punya kolom tanggal cair, jadi dihitung dari selisih tiap kiriman KP Daily. Batang bertanda * berisi total awal. Menunggu cair = posisi kiriman terakhir.";
   }
-  if (!list.length) return '<section><h2>Trend per hari</h2><p>Belum ada data. Kirim ulang file KP Daily.</p></section>';
-  const max = Math.max(1, ...list.map((v) => Math.max(0, v.cair.rp) + v.tunggu.rp));
-  const rata = list.filter((v) => v.tgl && !v.awal);
-  const avg = rata.length ? rata.reduce((a, v) => a + v.cair.rp, 0) / rata.length : null;
-  return `<section><h2>Trend pencairan per hari</h2>${avg === null ? "" : `<p>Rata-rata cair <strong>${rp(avg)}</strong> per hari</p>`}<ul>${list.map((v) =>
-    `<li><div><strong>${v.tgl ? hariTgl(v.tgl, { weekday: "short", day: "numeric", month: "short" }) : "Tanpa tanggal"}${v.awal ? " (total awal)" : ""}</strong></div><div class="trend"><i style="width:${(Math.max(0, v.cair.rp) / max) * 100}%"></i><s style="width:${(v.tunggu.rp / max) * 100}%"></s></div><small>Sudah cair ${rp(v.cair.rp)} (${v.cair.n})<br>Menunggu cair ${rp(v.tunggu.rp)} (${v.tunggu.n})</small></li>`).join("")}</ul><small>${catatan}</small></section>`;
+  list.sort((a, b) => a.tgl.localeCompare(b.tgl));
+  const html = !list.length
+    ? '<section><h2>Trend pencairan</h2><p>Belum ada data. Kirim ulang file KP Daily.</p></section>'
+    : `<section><h2>Trend pencairan</h2><div class="skala">${["Harian", "Mingguan", "Bulanan"].map((t) => `<button type="button" data-skala="${t}">${t}</button>`).join("")}</div><div class="legenda"><span><i></i>Sudah cair</span><span><s></s>Menunggu cair</span></div><div id="grafik"></div><p id="rincian"></p><small>${catatan}</small></section>`;
+  return { data: { list, snapshot }, html };
 }
 
 const pilih = (id, label, opsi) => `<label>${label}<select id="${id}"><option value="">Semua</option>${opsi.map((o) => `<option value="${esc(o)}">${esc(o)}</option>`).join("")}</select></label>`;
@@ -265,13 +288,15 @@ function daftarMitra(s) {
     for (const t of types) {
       const d = s.data?.[t];
       if (!d) continue;
-      if (!d.mitra) { belum.push(label[t] ? "DPD " + label[t] : bucket); (d.kolom || []).forEach((c) => kolom.add(c)); continue; }
+      if (!d.mitra || (d.mitra[0] && d.mitra[0].length < 6)) { belum.push(label[t] ? "DPD " + label[t] : bucket); (d.kolom || []).forEach((c) => kolom.add(c)); continue; }
+      (d.kolom || []).forEach((c) => kolom.add(c));
       for (const m of d.mitra) list.push([bucket, ...m]);
     }
   }
-  const info = !belum.length ? "" : `<p class="short">Daftar mitra ${belum.join(", ")} belum ada. ${kolom.size ? "Kolom nama mitra tidak dikenali. Kolom di file: " + esc([...kolom].join(", ")) : "Kirim ulang filenya lewat WhatsApp."}</p>`;
+  let info = belum.length ? `<p class="short">Daftar mitra ${belum.join(", ")} belum ada. Kirim ulang filenya lewat WhatsApp.</p>` : "";
+  if (kolom.size) info += `<p class="short">Ada kolom (nama, angsuran, atau nominal bayar) yang tidak dikenali. Kolom di file: ${esc([...kolom].join(", "))}</p>`;
   const bps = [...new Set(list.map((m) => m[2]))].sort();
-  return { list, html: `<section class="full"><h2>Daftar mitra</h2>${info}<div class="filter">${pilih("fBucket", "Bucket", GROUPS.map((g) => g[0]))}${pilih("fBp", "BP", bps)}${pilih("fStatus", "Status", ["Belum bayar", "Sudah bayar"])}<label>Cari nama<input id="fCari" type="search"></label></div><p id="jumlah" class="mute"></p><ul id="mitra"></ul></section>` };
+  return { list, html: `<section class="full"><h2>Daftar mitra</h2>${info}<div class="filter">${pilih("fBucket", "Bucket", GROUPS.map((g) => g[0]))}${pilih("fBp", "BP", bps)}${pilih("fStatus", "Status", ["Belum", "Kurang Bayar", "Bayar"])}<label>Cari nama<input id="fCari" type="search"></label></div><p id="jumlah" class="mute"></p><div id="mitra"></div></section>` };
 }
 
 function sisaHariKerja() {
@@ -322,14 +347,62 @@ document.querySelectorAll("main input, main select").forEach((el) => {
     el.id[0] === "f" ? saring() : hitung();
   });
 });
+const uang = (v) => (v === null ? "tidak ada di file" : rp(v));
+const URUT = { Belum: 0, "Kurang Bayar": 1, Bayar: 2 };
+const KELAS = { Belum: "short", "Kurang Bayar": "warn", Bayar: "ok" };
+const baca = (k) => { try { return sessionStorage.getItem(k); } catch { return null; } };
+const tulis = (k, v) => { try { sessionStorage.setItem(k, v); } catch {} };
+let terbuka = new Set();
+try { terbuka = new Set(JSON.parse(baca("mitraBuka") || "[]")); } catch {}
 function saring() {
   const b = $("fBucket").value, a = $("fBp").value, st = $("fStatus").value, q = $("fCari").value.toLowerCase();
-  const r = D.mitra.filter((m) => (!b || m[0] === b) && (!a || m[2] === a) && (!st || (st === "Sudah bayar") === !!m[3]) && m[1].toLowerCase().includes(q))
-    .sort((x, y) => x[3] - y[3] || y[4] - x[4] || x[1].localeCompare(y[1]));
-  const sudah = r.filter((m) => m[3]).length;
-  $("jumlah").textContent = r.length + " loan: " + sudah + " sudah bayar, " + (r.length - sudah) + " belum";
-  $("mitra").innerHTML = r.map((m) => '<li><div><strong>' + aman(m[1]) + '</strong><em class="' + (m[3] ? "ok" : "short") + '">' + (m[3] ? "Sudah" : "Belum") + '</em></div><small>' + aman(m[0]) + " - " + aman(m[2]) + (!m[3] && m[4] ? " - kurang " + rp(m[4]) : "") + "</small></li>").join("");
+  const r = D.mitra.map((m, i) => [...m, m[0] + "|" + m[1] + "|" + i])
+    .filter((m) => (!b || m[0] === b) && (!a || m[2] === a) && (!st || m[3] === st) && m[1].toLowerCase().includes(q))
+    .sort((x, y) => URUT[x[3]] - URUT[y[3]] || (y[6] || 0) - (x[6] || 0) || x[1].localeCompare(y[1]));
+  const hit = (s) => r.filter((m) => m[3] === s).length;
+  const kejar = r.filter((m) => m[3] !== "Bayar");
+  $("jumlah").textContent = r.length + " loan: " + hit("Bayar") + " bayar, " + hit("Kurang Bayar") + " kurang bayar, " + hit("Belum") + " belum" +
+    (kejar.some((m) => m[6] !== null) ? ". Harus dikejar " + rp(kejar.reduce((t, m) => t + (m[6] || 0), 0)) + (kejar.some((m) => m[6] === null) ? " (sebagian tanpa nominal)" : "") : "");
+  $("mitra").innerHTML = r.map((m) => '<details class="m" data-m="' + aman(m[7]) + '"' + (terbuka.has(m[7]) ? " open" : "") + '><summary><span>' + aman(m[1]) + '</span><em class="' + KELAS[m[3]] + '">' + m[3] + "</em></summary><small>" + aman(m[0]) + " - " + aman(m[2]) + "</small><p>Angsuran: <strong>" + uang(m[4]) + "</strong><br>Sudah dibayar: " + uang(m[5]) + "<br>Kurang: <strong>" + uang(m[6]) + "</strong></p></details>").join("");
+  document.querySelectorAll("details.m").forEach((d) => (d.ontoggle = () => {
+    d.open ? terbuka.add(d.dataset.m) : terbuka.delete(d.dataset.m);
+    tulis("mitraBuka", JSON.stringify([...terbuka]));
+  }));
 }
+function grafik(skala) {
+  if (!$("grafik")) return;
+  tulis("skala", skala);
+  const T = D.trend, m = new Map();
+  const tg = (t, o) => new Date(t + "T00:00:00Z").toLocaleDateString("id-ID", { timeZone: "UTC", ...o });
+  for (const v of T.list) {
+    let k = v.tgl;
+    if (skala === "Bulanan") k = v.tgl.slice(0, 7) + "-01";
+    if (skala === "Mingguan") {
+      const d = new Date(v.tgl + "T00:00:00Z");
+      d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+      k = d.toISOString().slice(0, 10);
+    }
+    const o = m.get(k) || { k, awal: false, c: 0, cn: 0, t: 0, tn: 0 };
+    o.c += v.cair.rp; o.cn += v.cair.n;
+    o.t = (T.snapshot ? 0 : o.t) + v.tunggu.rp; o.tn = (T.snapshot ? 0 : o.tn) + v.tunggu.n;
+    o.awal = o.awal || !!v.awal;
+    m.set(k, o);
+  }
+  const list = [...m.values()], max = Math.max(1, ...list.map((o) => Math.max(0, o.c) + o.t));
+  const nama = (o) => skala === "Bulanan" ? tg(o.k, { month: "short", year: "2-digit" }) : (skala === "Mingguan" ? "Mgg " : "") + tg(o.k, { day: "numeric", month: "short" });
+  const jt = (n) => (n / 1e6).toLocaleString("id-ID", { maximumFractionDigits: 1 }) + "jt";
+  $("grafik").innerHTML = list.map((o, i) => '<button type="button" data-i="' + i + '"><small>' + jt(o.c + o.t) + '</small><span><s style="height:' + (o.t / max) * 100 + '%"></s><i style="height:' + (Math.max(0, o.c) / max) * 100 + '%"></i></span><small>' + nama(o) + (o.awal ? "*" : "") + "</small></button>").join("");
+  const tampil = (i) => {
+    const o = list[i];
+    $("rincian").innerHTML = "<strong>" + nama(o) + "</strong><br>Sudah cair " + rp(o.c) + " (" + o.cn + ")<br>Menunggu cair " + rp(o.t) + " (" + o.tn + ")";
+    [...$("grafik").children].forEach((b, j) => b.setAttribute("aria-pressed", j === i));
+  };
+  [...$("grafik").children].forEach((b, i) => (b.onclick = () => tampil(i)));
+  document.querySelectorAll("[data-skala]").forEach((b) => b.setAttribute("aria-selected", b.dataset.skala === skala));
+  tampil(list.length - 1);
+  $("grafik").scrollLeft = $("grafik").scrollWidth;
+}
+document.querySelectorAll("[data-skala]").forEach((b) => (b.onclick = () => grafik(b.dataset.skala)));
 const nilai = (id) => Math.max(0, Number($(id)?.value) || 0);
 function hitung() {
   const S = D.sim, hari = $("sHari").value === "" ? S.hari : nilai("sHari");
@@ -357,15 +430,16 @@ function buka(id) {
   document.querySelectorAll("main > div").forEach((d) => (d.hidden = d.id !== "tab-" + id));
   history.replaceState(null, "", location.pathname + location.search + "#" + id);
 }
-tabs.forEach((b) => (b.onclick = () => buka(b.dataset.tab)));
+tabs.forEach((b) => (b.onclick = () => { buka(b.dataset.tab); if (b.dataset.tab === "disb" && D.trend.list.length) grafik(baca("skala") || "Harian"); }));
 buka(location.hash.slice(1));
+if (D.trend.list.length) grafik(baca("skala") || "Harian");
 // dropdown yang terbuka tetap terbuka setelah refresh otomatis
-document.querySelectorAll("details").forEach((d) => {
+document.querySelectorAll("details[data-k]").forEach((d) => {
   try { d.open = sessionStorage.getItem(d.dataset.k) === "1"; } catch {}
   d.ontoggle = () => { try { sessionStorage.setItem(d.dataset.k, d.open ? "1" : "0"); } catch {} };
 });
 setInterval(() => {
-  if (!["INPUT", "SELECT"].includes(document.activeElement?.tagName)) location.reload();
+  if (!["INPUT", "SELECT"].includes(document.activeElement?.tagName) && !document.querySelector("details.m[open]")) location.reload();
 }, 60000);
 `;
 export function page(key) {
@@ -384,9 +458,9 @@ export function page(key) {
       dropdown("disb", bpDisb(k, t))) +
       `<div class="tiles">${[["Cair", k.cair], ["Menunggu cair", k.tunggu], ["Gagal", k.gagal]]
         .map(([nama, v]) => `<div><small>${nama}</small><b>${rp(v.rp)}</b><small>${v.n} pinjaman</small></div>`).join("")}</div>`;
-  const harian = k ? trend(k, s.riwayat) : "";
+  const tr = k ? trend(k, s) : { data: { list: [], snapshot: false }, html: "" };
   const mitra = daftarMitra(s), sim = simulasi(s);
-  const data = JSON.stringify({ mitra: mitra.list, sim: sim.sim }).replace(/</g, "\\u003c");
+  const data = JSON.stringify({ mitra: mitra.list, sim: sim.sim, trend: tr.data }).replace(/</g, "\\u003c");
   const sekarang = hariTgl(hariIni(), { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   let repayment = "";
   for (const def of GROUPS) {
@@ -398,5 +472,5 @@ export function page(key) {
         `Restruktur dikeluarkan: ${g.restru}${kurangFile(g).replace("\n", "<br>")}<br>` +
         [...new Set(g.files.map((d) => `${esc(d.periode)}, diperbarui ${at(d)}`))].join("<br>"), g.target, dropdown(g.name, bpRepayment(g.files, g.target)));
   }
-  return `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${TITLE}</title><link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;600;700&display=swap" rel="stylesheet"><style>${CSS}</style><div class="wrap"><header><h1>${TITLE}</h1><p class="mute">Growth &amp; Quality</p><p><strong>${sekarang}</strong></p><nav><button type="button" data-tab="disb">Disbursement</button><button type="button" data-tab="repayment">Repayment</button><button type="button" data-tab="simulasi">Simulasi</button></nav></header><main><div id="tab-disb">${disb}${harian}</div><div id="tab-repayment" hidden>${repayment}${mitra.html}</div><div id="tab-simulasi" hidden>${sim.html}</div></main></div><script>const D=${data};${CLIENT}${SCRIPT}</script></html>`;
+  return `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${TITLE}</title><link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;600;700&display=swap" rel="stylesheet"><style>${CSS}</style><div class="wrap"><header><h1>${TITLE}</h1><p class="mute">Growth &amp; Quality</p><p><strong>${sekarang}</strong></p><nav><button type="button" data-tab="disb">Disbursement</button><button type="button" data-tab="repayment">Repayment</button><button type="button" data-tab="simulasi">Simulasi</button></nav></header><main><div id="tab-disb">${disb}${tr.html}</div><div id="tab-repayment" hidden>${repayment}${mitra.html}</div><div id="tab-simulasi" hidden>${sim.html}</div></main></div><script>const D=${data};${CLIENT}${SCRIPT}</script></html>`;
 }
