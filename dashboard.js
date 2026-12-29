@@ -195,7 +195,7 @@ const SURAMADU = (() => {
     menara += `M${x - 7} 86L${x - 3} 6H${x}L${x - 2} 86ZM${x + 2} 86L${x} 6H${x + 3}L${x + 7} 86ZM${x - 8} 68H${x + 8}V72H${x - 8}Z`;
   }
   for (let x = 20; x < 1200; x += 40) if (x < 400 || x > 800) pilar += `M${x} 67h4v19h-4z`;
-  return `<svg class="suramadu" viewBox="0 0 1200 90" preserveAspectRatio="xMidYMax slice" aria-hidden="true" fill="currentColor"><g opacity=".3"><path d="${kabel}" stroke="currentColor" stroke-width="1" fill="none"/></g><g opacity=".5"><path d="M0 63H1200V68H0Z"/><path d="${pilar}${menara}"/></g><path opacity=".16" d="M0 84q25 -5 50 0${"t50 0".repeat(23)}V90H0Z"/></svg>`;
+  return `<svg class="suramadu" viewBox="400 0 400 90" preserveAspectRatio="xMidYMax meet" aria-hidden="true" fill="currentColor"><g opacity=".3"><path d="${kabel}" stroke="currentColor" stroke-width="1" fill="none"/></g><g opacity=".5"><path d="M0 63H1200V68H0Z"/><path d="${pilar}${menara}"/></g><path opacity=".16" d="M0 84q25 -5 50 0${"t50 0".repeat(23)}V90H0Z"/></svg>`;
 })();
 const CSS = `
 :root{color-scheme:light;--bg:#f1f2f4;--card:#fff;--ink:#10201f;--mute:#667675;--teal:#174c4a;--soft:#e3e9e8;--ok:#0f8a4b;--bad:#c4322b;--badbg:#fdeceb}
@@ -233,8 +233,8 @@ input,select{width:100%;min-width:0;padding:9px;border-radius:10px;border:1px so
 .aksi{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.aksi button{border:1px solid var(--soft);border-radius:8px;padding:6px 10px;background:none;color:var(--ink);cursor:pointer}
 .atas{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
 #tema{flex:none;border:1px solid var(--soft);border-radius:999px;padding:6px 12px;background:none;color:var(--ink);font:600 12px "Inter Tight",system-ui,sans-serif;cursor:pointer}
-header{overflow:hidden}
-.suramadu{display:block;width:calc(100% + 32px);height:90px;margin:8px -16px -16px;color:var(--teal);pointer-events:none}
+header{position:relative;isolation:isolate}
+.suramadu{position:absolute;z-index:-1;top:6px;left:0;width:100%;max-width:440px;height:88px;opacity:.35;color:var(--teal);pointer-events:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}
 :root[data-theme=dark] .suramadu{color:#6fbdb6}
 .kal-nav{display:flex;justify-content:space-between;align-items:center;margin:12px 0 6px}
 .kal-nav button{border:0;border-radius:8px;width:36px;height:32px;background:var(--soft);color:var(--ink);font-size:20px;cursor:pointer}.kal-nav button:disabled{opacity:.35;cursor:default}
@@ -250,7 +250,7 @@ header{overflow:hidden}
 .grafik.mini span{height:70px}
 .bpjudul{display:flex;justify-content:space-between;gap:8px;margin-top:14px;border-top:1px solid var(--soft);padding-top:10px}
 @media(min-width:900px){
-.suramadu{width:calc(100% + 48px);margin:8px -24px -20px;grid-column:1/-1}
+.suramadu{top:12px}
 body{padding:28px}.wrap{max-width:1180px;gap:16px}
 header{display:grid;grid-template-columns:1fr 420px;column-gap:24px;align-items:center;padding:20px 24px}
 header h1{font-size:26px}header nav{grid-column:2;grid-row:1/span 3;margin:0}
