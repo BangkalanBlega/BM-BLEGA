@@ -172,17 +172,17 @@ small,.mute{display:block;color:var(--mute);font-size:12px}
 nav{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:14px}
 nav button,.skala button{border:0;border-radius:10px;padding:10px 4px;background:var(--soft);color:var(--ink);font:600 14px "Inter Tight",system-ui,sans-serif;cursor:pointer}
 nav button[aria-selected=true],.skala button[aria-selected=true]{background:var(--teal);color:#fff}
-.pct{font-size:52px;font-weight:700;line-height:1.05;letter-spacing:-.02em;margin:2px 0}
-.gap{background:var(--badbg);color:var(--bad);border-radius:10px;padding:10px 12px;font-weight:700;font-size:17px;margin:12px 0 8px}
+.pct{font-size:36px;font-weight:700;line-height:1.05;letter-spacing:-.02em;margin:2px 0}
+.gap{background:var(--badbg);color:var(--bad);border-radius:10px;padding:10px 12px;font-weight:700;font-size:14px;margin:12px 0 8px}
 .gap.ok{background:var(--soft);color:var(--ok)}
 .bar{position:relative;height:16px;margin:12px 0 6px;background:repeating-linear-gradient(90deg,var(--soft) 0 3px,transparent 3px 6px)}
 .bar i{position:absolute;inset:0 auto 0 0;background:repeating-linear-gradient(90deg,var(--teal) 0 3px,transparent 3px 6px)}
 .bar u{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--bad)}
 .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.tiles>div{padding:12px 10px;overflow-wrap:anywhere}.tiles b{display:block;font-size:clamp(12px,3.5vw,14px)}
+.tiles>div{padding:12px 10px;overflow-wrap:anywhere}.tiles b{display:block;font-size:clamp(11px,3.2vw,13px)}
 details{margin-top:12px;border-top:1px solid var(--soft);padding-top:12px}summary{cursor:pointer;font-weight:600}
 ul{list-style:none;padding:0}li{padding:12px 0;border-bottom:1px solid var(--soft)}li:last-child{border:0;padding-bottom:0}
-li>div:first-child{display:flex;justify-content:space-between;align-items:baseline;gap:8px}li>div:first-child>b{font-size:22px}
+li>div:first-child{display:flex;justify-content:space-between;align-items:baseline;gap:8px}li>div:first-child>b{font-size:16px}
 li .bar{height:8px;margin:6px 0}em{font-style:normal;font-weight:600}.short{color:var(--bad)}.ok{color:var(--ok)}
 p{margin:6px 0}
 .skala{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0}
@@ -201,9 +201,9 @@ header{display:grid;grid-template-columns:1fr 420px;column-gap:24px;align-items:
 header h1{font-size:26px}header nav{grid-column:2;grid-row:1/span 3;margin:0}
 main>div:not([hidden]),.tiles{gap:16px}section{padding:24px}
 #tab-repayment:not([hidden]){grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
-.tiles>div{padding:18px 20px}.tiles b{font-size:20px}
+.tiles>div{padding:18px 20px}.tiles b{font-size:16px}
 #tab-disb ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px}
-#tab-disb .pct{font-size:68px}
+#tab-disb .pct{font-size:44px}
 }
 `;
 const kurang = (n, target, paid) => Math.max(0, Math.ceil((n * target) / 100 - 1e-9) - paid);
@@ -316,7 +316,7 @@ function simulasi(s) {
   }
   let html = `<section><h2>Sisa hari kerja</h2>${isian("sHari", `Senin-Jumat sisa bulan ini: ${sisaHariKerja()}`)}</section>`;
   sim.hari = sisaHariKerja();
-  if (k && target) html += `<section><h2>Simulasi disbursement</h2><div id="oDisb"></div>${sim.bp.map((v, i) => isian("sd" + i, `${esc(v.nama)}, tambahan (juta Rp)`)).join("")}</section>`;
+  if (k && target) html += `<section><h2>Simulasi disbursement</h2><div id="oDisb"></div>${isian("sTarget", "Mau kejar berapa persen?")}<div id="oKejar"></div>${sim.bp.map((v, i) => isian("sd" + i, `${esc(v.nama)}, tambahan (juta Rp)`)).join("")}</section>`;
   else html += "<section><h2>Simulasi disbursement</h2><p>Perlu file KP Daily dan target disb.</p></section>";
   for (const def of GROUPS) {
     const g = gabung(s, def);
@@ -411,6 +411,18 @@ function hitung() {
     const total = S.total + add.reduce((a, b) => a + b, 0), gap = Math.max(0, S.target - total);
     $("oDisb").innerHTML = '<div class="pct">' + pct(total / S.target * 100) + "</div><p>" + rp(total) + " dari " + rp(S.target) + '</p><div class="gap ' + (gap ? "" : "ok") + '">' + (gap ? "Kurang " + rp(gap) + (hari ? "<br>Perlu " + rp(gap / hari) + " per hari" : "") : "Target tercapai") + "</div>" +
       S.bp.map((v, i) => "<small>" + aman(v.nama) + ": " + pct((v.rp + add[i]) / (S.target / S.bp.length) * 100) + "</small>").join("");
+  }
+  if ($("oKejar")) {
+    const persenKejar = nilai("sTarget");
+    const tambah = S.bp.map((v, i) => nilai("sd" + i) * 1e6);
+    const total = S.total + tambah.reduce((a, b) => a + b, 0);
+    const perHari = (n) => (n && hari ? " (" + rp(n / hari) + " per hari)" : "");
+    const lagi = Math.max(0, S.target * persenKejar / 100 - total);
+    $("oKejar").innerHTML = !persenKejar ? "" : '<div class="gap ' + (lagi ? "" : "ok") + '">' + (lagi ? "Untuk " + pct(persenKejar) + " butuh " + rp(lagi) + " lagi" + (hari ? "<br>" + rp(lagi / hari) + " per hari, " + hari + " hari" : "<br>Sisa hari kerja 0") : pct(persenKejar) + " sudah tercapai") + "</div>" +
+      S.bp.map((v, i) => {
+        const n = Math.max(0, S.target / S.bp.length * persenKejar / 100 - v.rp - tambah[i]);
+        return "<small>" + aman(v.nama) + ": " + (n ? "butuh " + rp(n) + perHari(n) : "tercapai") + "</small>";
+      }).join("");
   }
   S.bucket.forEach((g, i) => {
     const paid = g.paid + g.sisa.reduce((a, sisa, j) => a + Math.min(sisa, Math.floor(nilai("sr" + i + "_" + j))), 0);
