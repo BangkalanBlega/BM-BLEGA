@@ -38,8 +38,8 @@ const KOLOM_CABANG = ["branch_name", "branch", "nama_branch", "cabang", "nama_ca
 const KOLOM_CUST = ["customer_number", "cust_number", "customer_no", "cust_no", "nomor_customer", "no_customer", "customernumber", "customer_id"];
 const KOLOM_TAGIHAN = ["tunggakan", "tagihan", "total_tagihan", "sisa_tagihan", "jumlah_tagihan", "nominal_tagihan", "outstanding_tagihan", "bill_amount", "billing_amount"];
 const CABANG = /blega|^\s*918\s*$/i; // 918 = kode Branch di Ops Report
-// file DPD yang hanya dihitung cabang Blega
-const HANYA_BLEGA = ["dpd31_60", "dpd61_90"];
+// semua file repayment hanya dihitung cabang Blega
+const HANYA_BLEGA = ["current", "dpd1_30", "dpd31_60", "dpd61_90"];
 const noCust = (v) => kunci(v).replace(/^'+/, "").replace(/\.0+$/, "").replace(/^0+/, "");
 // tagihan 0 = "0", "0.00", "Rp 0", "-". Sel kosong tidak dianggap 0.
 const nol = (v) => /^(-|0+)$/.test(rapi(v).replace(/rp|[\s.,]/gi, ""));
@@ -122,12 +122,16 @@ export function summarize(type, { header, rows }) {
     const c = cari(head, KOLOM_CUST), tg = cari(head, KOLOM_TAGIHAN);
     if (c < 0 || tg < 0) throw new Error(`Kolom ${c < 0 ? "customer number" : "tagihan"} tidak ada di Ops Report. Kolom di file: ${head.join(", ")}`);
     // satu customer bisa punya banyak baris: paid hanya kalau semua tagihannya 0
-    const ops = {};
+    const ops = {}, namaOps = {};
+    const nm = cari(head, KOLOM_MITRA);
     for (const r of rows) {
       const no = noCust(r[c]);
-      if (no) ops[no] = (ops[no] ?? true) && nol(r[tg]);
+      if (!no) continue;
+      ops[no] = (ops[no] ?? true) && nol(r[tg]);
+      // untuk menjelaskan loan yang tidak ketemu: nama sama tapi nomornya beda
+      if (nm >= 0) (namaOps["n:" + kunci(r[nm])] ??= new Set()).add(rapi(r[c]));
     }
-    return { ops };
+    return { ops, namaOps: Object.fromEntries(Object.entries(namaOps).map(([k, v]) => [k, [...v]])) };
   }
   if (!groupOf(type)) return null;
   let luar = 0, cabangInfo = "";
@@ -161,13 +165,19 @@ export function summarize(type, { header, rows }) {
   });
   const perluKolom = nm < 0 || ka < 0 || (kby < 0 && kb < 0);
   // nomor customer loan current, untuk dicocokkan dengan Ops Report
-  let cust, custKolom;
+  let cust, custKolom, custDari;
   if (type === "current") {
     const c = cari(head, KOLOM_CUST);
     if (c < 0) custKolom = head;
-    else cust = rows.filter((r) => !restruktur(r[x])).map((r) => [noCust(r[c]), (ag >= 0 && rapi(r[ag])) || "Tanpa nama"]);
+    else {
+      custDari = header[c];
+      // [kunci customer number, BP, nama mitra, customer number asli, lunas]
+      // lunas: di current sudah bayar (yes) dan loan_state CLOSED, dihitung paid walau tidak ada di Ops Report
+      const ls = head.indexOf("loan_state");
+      cust = rows.filter((r) => !restruktur(r[x])).map((r) => [noCust(r[c]), (ag >= 0 && rapi(r[ag])) || "Tanpa nama", (nm >= 0 && rapi(r[nm])) || "Tanpa nama", rapi(r[c]), ls >= 0 && yes(r[p]) && kunci(r[ls]) === "closed"]);
+    }
   }
-  return { ...hitung(rows), luar, cabangInfo, cust, custKolom, mitra, kolom: perluKolom ? head : undefined, bp: perBp(rows, ag, hitung) };
+  return { ...hitung(rows), luar, cabangInfo, cust, custKolom, custDari, mitra, kolom: perluKolom ? head : undefined, bp: perBp(rows, ag, hitung) };
 }
 function gabung(s, [name, target, types]) {
   const ada = types.filter((t) => s.data?.[t]);
@@ -181,8 +191,9 @@ function gabung(s, [name, target, types]) {
     files: ada.map((t) => s.data[t]),
     catatan: ada.filter((t) => HANYA_BLEGA.includes(t)).map((t) => {
       const d = s.data[t];
-      if (d.luar === undefined) return `DPD ${label[t]}: kirim ulang filenya supaya hanya cabang Blega yang dihitung.`;
-      return `DPD ${label[t]}: ${d.n} loan (cabang lain dikeluarkan: ${d.luar})${d.cabangInfo ? ". " + d.cabangInfo : ""}`;
+      const nama = label[t] ? "DPD " + label[t] : GROUPS.find((x) => x[2].includes(t))[0];
+      if (d.luar === undefined) return `${nama}: kirim ulang filenya supaya hanya cabang Blega yang dihitung.`;
+      return `${nama}: ${d.n} loan (cabang lain dikeluarkan: ${d.luar})${d.cabangInfo ? ". " + d.cabangInfo : ""}`;
     }),
   };
 }
@@ -352,6 +363,14 @@ function bpRepayment(files, target) {
       `${v.paid} dari ${v.n} loan bayar. Restruktur dikeluarkan: ${v.restru}`)).join("")}</ul>`;
 }
 
+// alasan sebuah loan current tidak ketemu di Ops Report
+function sebab(no, nama, asli, ops) {
+  if (!asli) return "Customer number kosong di file current.";
+  if (/\de\+?\d/i.test(asli)) return "Customer number rusak jadi format ilmiah (contoh 2,3E+09). Ekspor ulang filenya.";
+  const mirip = ops.namaOps?.["n:" + kunci(nama)];
+  if (mirip) return `Nomor ini tidak ada di Ops Report, tapi ada nama yang sama dengan nomor ${mirip.join(", ")}. Cek apakah orangnya sama.`;
+  return "Nomor dan namanya tidak ada di Ops Report.";
+}
 // Current dicocokkan dengan Ops Report lewat customer number
 function currentVsOps(s, target) {
   const cur = s.data?.current, ops = s.data?.opsReport;
@@ -361,12 +380,19 @@ function currentVsOps(s, target) {
   if (!ops) return "<p>Belum ada Ops Report. Kirim filenya lewat WhatsApp.</p>";
   const m = new Map();
   let paid = 0, tidakAda = 0;
-  for (const [no, nama] of cur.cust) {
-    const st = Object.hasOwn(ops.ops, no) ? ops.ops[no] : null;
+  const hilang = [];
+  let tutup = 0;
+  for (const [no, nama, mitra, asli, lunas] of cur.cust) {
+    const diOps = Object.hasOwn(ops.ops, no) ? ops.ops[no] : null;
+    const st = lunas ? true : diOps;
+    if (lunas && !diOps) tutup++;
     const o = m.get(kunci(nama)) || { nama, n: 0, paid: 0, tidakAda: 0 };
     o.n++;
     if (st) { o.paid++; paid++; }
-    if (st === null) { o.tidakAda++; tidakAda++; }
+    if (st === null) {
+      o.tidakAda++; tidakAda++;
+      if (mitra !== undefined) hilang.push(`<li><div><strong>${esc(mitra)}</strong></div><small>Customer number: ${esc(asli || "-")}, BP: ${esc(nama)}</small><small>${esc(sebab(no, mitra, asli, ops))}</small></li>`);
+    }
     m.set(kunci(nama), o);
   }
   const n = cur.cust.length, gap = kurang(n, target, paid);
@@ -375,8 +401,9 @@ function currentVsOps(s, target) {
     `${v.paid} paid, ${v.n - v.paid - v.tidakAda} belum paid, ${v.tidakAda} tidak ada di Ops Report`)).join("")}</ul>`;
   return isiKartu(n ? (paid / n) * 100 : 0, !gap, gap ? `Kurang ${gap} loan` : "Target tercapai",
     `${paid} paid, ${n - paid - tidakAda} belum paid, dari ${n} loan`,
-    `${tidakAda} loan tidak ada di Ops Report (belum dihitung paid).<br>Current diperbarui ${waktu(cur)}<br>Ops Report diperbarui ${waktu(ops)}`,
-    target, dropdown("CurrentOps", perBpnya));
+    `${tutup} loan CLOSED dan sudah bayar di current dihitung paid.<br>${tidakAda} loan tidak ada di Ops Report (belum dihitung paid).<br>Current diperbarui ${waktu(cur)}<br>Ops Report diperbarui ${waktu(ops)}`,
+    target, dropdown("CurrentOps", perBpnya) + (!tidakAda ? "" : `<details data-k="hilang"><summary>Loan tidak ditemukan (${tidakAda})</summary>` +
+      (hilang.length ? `<small>Dicocokkan dari kolom "${esc(cur.custDari)}" di file current.</small><ul>${hilang.join("")}</ul>` : "<p>Kirim ulang file current lewat WhatsApp untuk melihat daftarnya.</p>") + "</details>"));
 }
 const waktu = (d) => new Date(d.at).toLocaleString("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
