@@ -34,7 +34,11 @@ const KOLOM_MITRA = ["borrower_name", "client_name", "customer_name", "nama_mitr
 const KOLOM_KURANG = ["kurang_bayar", "overdue_amount", "total_overdue", "amount_overdue"];
 const KOLOM_ANGSURAN = ["angsuran", "nominal_angsuran", "total_angsuran", "installment", "installment_amount", "weekly_installment", "cicilan", "installment_due", "repayment_amount", "amount_due", "total_due"];
 const KOLOM_BAYAR = ["nominal_bayar", "jumlah_bayar", "total_bayar", "paid_amount", "amount_paid", "total_paid", "payment_amount", "total_payment"];
-const KOLOM_TGL = ["tanggal_cair", "tgl_cair", "disbursement_date", "disbursed_date", "disb_date", "tanggal_pencairan", "tgl_pencairan"];
+// Kolom tanggal approve UK, mis. tgl_approve_uk, tanggal_approval_uk, uk_approved_date
+const kolomApproveUk = (head) => {
+  const i = head.findIndex((h) => /approv\w*uk|uk\w*approv/.test(h) && /tgl|tanggal|date|waktu|_at$/.test(h));
+  return i >= 0 ? i : head.indexOf("approve_uk");
+};
 const cari = (head, daftar) => daftar.map((n) => head.indexOf(n)).find((i) => i >= 0) ?? -1;
 const iso = (d) => d.toISOString().slice(0, 10);
 const hariIni = () => iso(new Date(Date.now() + 7 * 3600e3)); // WIB
@@ -64,18 +68,20 @@ export function summarize(type, { header, rows }) {
       return { n: r.length, rp: r.reduce((a, x) => a + num(x[p]), 0) };
     };
     const hitung = (list) => ({ cair: by(list, "sudah cair"), tunggu: by(list, "menunggu pencairan"), gagal: by(list, "gagal dicairkan") });
-    const d = cari(head, KOLOM_TGL);
-    let harian = null;
+    const d = kolomApproveUk(head);
+    let uk = null;
     if (d >= 0) {
       const m = new Map();
       for (const r of rows) {
+        // hanya sudah cair dan menunggu pencairan
+        if (!["sudah cair", "menunggu pencairan"].includes(String(r[s]).trim().toLowerCase())) continue;
         const tgl = tanggal(r[d]);
         if (!m.has(tgl)) m.set(tgl, []);
         m.get(tgl).push(r);
       }
-      harian = [...m].map(([tgl, list]) => ({ tgl, ...hitung(list) }));
+      uk = [...m].map(([tgl, list]) => ({ tgl, ...hitung(list) }));
     }
-    return { ...hitung(rows), harian, bp: perBp(rows, head.indexOf("bp"), hitung) };
+    return { ...hitung(rows), uk, kolom: uk ? undefined : head, bp: perBp(rows, head.indexOf("bp"), hitung) };
   }
   if (!groupOf(type)) return null;
   const p = col("payment_min_1x"), x = col("is_loan_restructured");
@@ -125,12 +131,8 @@ export function record(type, data) {
   const i = data.header.map(norm).indexOf(type === "kpDaily" ? "month" : "week_progress");
   const s = load();
   (s.data ??= {})[type] = { ...r, periode: i < 0 ? "" : String(data.rows[0][i]), at: Date.now() };
-  if (type === "kpDaily") {
-    // catatan per hari, dipakai kalau file tidak punya kolom tanggal cair
-    const periode = s.data[type].periode;
-    (s.riwayat ??= {})[hariIni()] = { cair: r.cair, tunggu: r.tunggu, periode };
-    if (r.harian) (s.arsip ??= {})[periode] = r.harian;
-  }
+  // arsip per periode supaya trend bulanan tetap ada setelah ganti bulan
+  if (type === "kpDaily" && r.uk) (s.arsipUK ??= {})[s.data[type].periode] = r.uk;
   save(s);
   if (type !== "kpDaily") {
     const g = gabung(s, groupOf(type));
@@ -256,28 +258,19 @@ function bpRepayment(files, target) {
 const hariTgl = (tgl, opsi) => new Date(tgl + "T12:00:00+07:00").toLocaleDateString("id-ID", { timeZone: "Asia/Jakarta", ...opsi });
 
 function trend(k, s) {
-  let list, snapshot = false, catatan;
-  if (k.harian) {
-    const semua = Object.values({ ...s.arsip, [k.periode]: k.harian }).flat();
-    list = semua.filter((v) => v.tgl).map((v) => ({ tgl: v.tgl, cair: v.cair, tunggu: v.tunggu }));
-    const tanpa = semua.length - list.length;
-    catatan = "Berdasarkan kolom tanggal di file KP Daily." + (tanpa ? " Pinjaman tanpa tanggal tidak masuk grafik." : "");
-  } else {
-    snapshot = true;
-    const riwayat = s.riwayat || {}, hari = Object.keys(riwayat).sort();
-    list = hari.map((tgl, i) => {
-      const ini = riwayat[tgl];
-      let lalu = riwayat[hari[i - 1]];
-      if (lalu && lalu.periode !== ini.periode) lalu = undefined;
-      return { tgl, awal: !lalu, cair: { n: ini.cair.n - (lalu?.cair.n || 0), rp: ini.cair.rp - (lalu?.cair.rp || 0) }, tunggu: ini.tunggu };
-    });
-    catatan = "File tidak punya kolom tanggal cair, jadi dihitung dari selisih tiap kiriman KP Daily. Batang bertanda * berisi total awal. Menunggu cair = posisi kiriman terakhir.";
+  if (!k.uk) {
+    const info = k.kolom ? `Kolom tanggal approve UK tidak dikenali. Kolom di file: ${esc(k.kolom.join(", "))}` : "Kirim ulang file KP Daily lewat WhatsApp.";
+    return { data: { list: [] }, html: `<section><h2>Trend approve UK</h2><p class="short">${info}</p></section>` };
   }
+  const semua = Object.values({ ...s.arsipUK, [k.periode]: k.uk }).flat();
+  const list = semua.filter((v) => v.tgl).map((v) => ({ tgl: v.tgl, cair: v.cair, tunggu: v.tunggu }));
+  const tanpa = semua.filter((v) => !v.tgl).reduce((a, v) => a + v.cair.n + v.tunggu.n, 0);
+  const catatan = "Berdasarkan tanggal approve UK. Hanya yang sudah cair dan menunggu pencairan." + (tanpa ? ` ${tanpa} pinjaman tanpa tanggal tidak masuk grafik.` : "");
   list.sort((a, b) => a.tgl.localeCompare(b.tgl));
   const html = !list.length
-    ? '<section><h2>Trend pencairan</h2><p>Belum ada data. Kirim ulang file KP Daily.</p></section>'
-    : `<section><h2>Trend pencairan</h2><div class="skala">${["Harian", "Mingguan", "Bulanan"].map((t) => `<button type="button" data-skala="${t}">${t}</button>`).join("")}</div><div class="legenda"><span><i></i>Sudah cair</span><span><s></s>Menunggu cair</span></div><div id="grafik"></div><p id="rincian"></p><small>${catatan}</small></section>`;
-  return { data: { list, snapshot }, html };
+    ? '<section><h2>Trend approve UK</h2><p>Belum ada data. Kirim ulang file KP Daily.</p></section>'
+    : `<section><h2>Trend approve UK</h2><div class="skala">${["Harian", "Mingguan", "Bulanan"].map((t) => `<button type="button" data-skala="${t}">${t}</button>`).join("")}</div><div class="legenda"><span><i></i>Sudah cair</span><span><s></s>Menunggu cair</span></div><div id="grafik"></div><p id="rincian"></p><small>${catatan}</small></section>`;
+  return { data: { list }, html };
 }
 
 const pilih = (id, label, opsi) => `<label>${label}<select id="${id}"><option value="">Semua</option>${opsi.map((o) => `<option value="${esc(o)}">${esc(o)}</option>`).join("")}</select></label>`;
@@ -382,19 +375,18 @@ function grafik(skala) {
       d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
       k = d.toISOString().slice(0, 10);
     }
-    const o = m.get(k) || { k, awal: false, c: 0, cn: 0, t: 0, tn: 0 };
+    const o = m.get(k) || { k, c: 0, cn: 0, t: 0, tn: 0 };
     o.c += v.cair.rp; o.cn += v.cair.n;
-    o.t = (T.snapshot ? 0 : o.t) + v.tunggu.rp; o.tn = (T.snapshot ? 0 : o.tn) + v.tunggu.n;
-    o.awal = o.awal || !!v.awal;
+    o.t += v.tunggu.rp; o.tn += v.tunggu.n;
     m.set(k, o);
   }
   const list = [...m.values()], max = Math.max(1, ...list.map((o) => Math.max(0, o.c) + o.t));
   const nama = (o) => skala === "Bulanan" ? tg(o.k, { month: "short", year: "2-digit" }) : (skala === "Mingguan" ? "Mgg " : "") + tg(o.k, { day: "numeric", month: "short" });
   const jt = (n) => (n / 1e6).toLocaleString("id-ID", { maximumFractionDigits: 1 }) + "jt";
-  $("grafik").innerHTML = list.map((o, i) => '<button type="button" data-i="' + i + '"><small>' + jt(o.c + o.t) + '</small><span><s style="height:' + (o.t / max) * 100 + '%"></s><i style="height:' + (Math.max(0, o.c) / max) * 100 + '%"></i></span><small>' + nama(o) + (o.awal ? "*" : "") + "</small></button>").join("");
+  $("grafik").innerHTML = list.map((o, i) => '<button type="button" data-i="' + i + '"><small>' + jt(o.c + o.t) + '</small><span><s style="height:' + (o.t / max) * 100 + '%"></s><i style="height:' + (Math.max(0, o.c) / max) * 100 + '%"></i></span><small>' + nama(o) + "</small></button>").join("");
   const tampil = (i) => {
     const o = list[i];
-    $("rincian").innerHTML = "<strong>" + nama(o) + "</strong><br>Sudah cair " + rp(o.c) + " (" + o.cn + ")<br>Menunggu cair " + rp(o.t) + " (" + o.tn + ")";
+    $("rincian").innerHTML = "<strong>" + nama(o) + "</strong><br>Approve UK " + rp(o.c + o.t) + " (" + (o.cn + o.tn) + " pinjaman)<br>Sudah cair " + rp(o.c) + " (" + o.cn + ")<br>Menunggu cair " + rp(o.t) + " (" + o.tn + ")";
     [...$("grafik").children].forEach((b, j) => b.setAttribute("aria-pressed", j === i));
   };
   [...$("grafik").children].forEach((b, i) => (b.onclick = () => tampil(i)));
@@ -470,7 +462,7 @@ export function page(key) {
       dropdown("disb", bpDisb(k, t))) +
       `<div class="tiles">${[["Cair", k.cair], ["Menunggu cair", k.tunggu], ["Gagal", k.gagal]]
         .map(([nama, v]) => `<div><small>${nama}</small><b>${rp(v.rp)}</b><small>${v.n} pinjaman</small></div>`).join("")}</div>`;
-  const tr = k ? trend(k, s) : { data: { list: [], snapshot: false }, html: "" };
+  const tr = k ? trend(k, s) : { data: { list: [] }, html: "" };
   const mitra = daftarMitra(s), sim = simulasi(s);
   const data = JSON.stringify({ mitra: mitra.list, sim: sim.sim, trend: tr.data }).replace(/</g, "\\u003c");
   const sekarang = hariTgl(hariIni(), { weekday: "long", day: "numeric", month: "long", year: "numeric" });
