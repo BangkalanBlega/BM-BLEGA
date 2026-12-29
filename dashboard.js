@@ -292,14 +292,14 @@ input,select{width:100%;min-width:0;padding:9px;border-radius:10px;border:1px so
 .duo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.duo>div{background:var(--soft);border-radius:10px;padding:10px;overflow-wrap:anywhere}.duo b{display:block;font-size:16px}
 .dua{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}.dua .isi{margin:0}
 .aksi{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.aksi button{border:1px solid var(--soft);border-radius:8px;padding:6px 10px;background:none;color:var(--ink);cursor:pointer}
-header{position:relative;overflow:hidden;isolation:isolate;background:linear-gradient(180deg,#0b1514,#152422 55%,#1b302d);color:#fff;padding-bottom:64px}
+header{position:relative;overflow:hidden;isolation:isolate;background:linear-gradient(180deg,#0b1514,#152422 55%,#1b302d);color:#fff;padding:10px 14px 14px}
+h1,.cabang{line-height:1.2}header h1{font-size:17px}.tgl{margin-right:auto;font-size:12px}
 .jembatan{position:absolute;left:0;bottom:0;width:100%;height:auto;max-height:100%;z-index:-1;fill:#6fc5b5;opacity:.2;pointer-events:none}
 .jembatan .kabel{fill:none;stroke:#6fc5b5;stroke-width:1.2}
 header h1,header p{text-shadow:0 1px 6px rgba(0,0,0,.8)}
-.cabang{margin:8px 0 0;font-size:16px;font-weight:700;color:#c3d3d1;text-transform:uppercase}
-.moto{margin:0;padding-top:12px;border-top:1px solid rgba(255,255,255,.2);color:#6fd0bd;font-weight:700;text-transform:uppercase}
-.ringkas{margin:2px 0 10px;font-size:12px;color:#a9bdbb}
-.atas{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}
+.cabang{margin:2px 0 0;font-size:12px;font-weight:700;color:#c3d3d1;text-transform:uppercase}
+.moto{margin:4px 0 0;font-size:10px;color:#6fd0bd;font-weight:700;text-transform:uppercase}
+.atas{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
 #menu,#tutup{border:0;background:none;cursor:pointer;padding:6px;border-radius:8px;line-height:0;color:inherit}
 #menu{border:1px solid rgba(255,255,255,.35)}
 html[data-side=buka] #menu{visibility:hidden}
@@ -313,7 +313,7 @@ nav button{display:flex;align-items:center;gap:12px;width:100%;border:0;border-l
 nav button[aria-selected=true]{background:var(--soft);border-left-color:var(--teal)}
 #tirai{display:none;position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.5)}
 html[data-side=buka] #tirai{display:block}
-#tema{flex:none;margin-left:auto;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:6px 12px;background:rgba(0,0,0,.35);color:#fff;font:600 12px "Inter Tight",system-ui,sans-serif;cursor:pointer}
+#tema{flex:none;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:6px 12px;background:rgba(0,0,0,.35);color:#fff;font:600 12px "Inter Tight",system-ui,sans-serif;cursor:pointer}
 .kal-nav{display:flex;justify-content:space-between;align-items:center;margin:12px 0 6px}
 .kal-nav button{border:0;border-radius:8px;width:36px;height:32px;background:var(--soft);color:var(--ink);font-size:20px;cursor:pointer}.kal-nav button:disabled{opacity:.35;cursor:default}
 .kal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:8px;text-align:center;max-width:420px}
@@ -329,7 +329,7 @@ html[data-side=buka] #tirai{display:block}
 .bpjudul{display:flex;justify-content:space-between;gap:8px;margin-top:14px;border-top:1px solid var(--soft);padding-top:10px}
 @media(min-width:900px){
 body{padding:28px}.wrap{max-width:1180px;gap:16px}
-header{padding:24px 28px 56px}header h1{font-size:30px}.jembatan{left:auto;right:0;width:72%}
+header{padding:12px 20px 14px}header h1{font-size:22px}.tgl{font-size:13px}.jembatan{left:auto;right:0;width:55%}
 html[data-side=buka] body{padding-left:268px}html[data-side=buka] #tirai{display:none}#tutup{display:block}
 main>div:not([hidden]),[data-forecast]:not([hidden]),.tiles{gap:16px}section{padding:24px}
 .tiles>div{padding:18px 20px}.tiles b{font-size:16px}
@@ -789,5 +789,5 @@ export function page(key) {
       ? `<section><h2>${def[0]}</h2>${isi}</section>`
       : `<section><h2>Current</h2><div class="skala dwi"><button type="button" data-cur="data">SuperSet</button><button type="button" data-cur="ops">Ngmis</button></div><div data-versi="data">${isi}</div><div data-versi="ops" hidden>${currentVsOps(s, def[1])}</div></section>`;
   }
-  return `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${TITLE}</title><script>${TEMA_AWAL}</script><link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;600;700&display=swap" rel="stylesheet"><style>${CSS}</style><div id="tirai"></div><aside id="samping"><div class="merek"><div><b>Monitoring</b><small>Branch Blega</small></div><button type="button" id="tutup" aria-label="Sembunyikan menu">${ikon("M4 5h16v14H4zM9 5v14")}</button></div><nav>${MENU.map(([id, nama, d]) => `<button type="button" data-tab="${id}">${ikon(d)}<span>${nama}</span></button>`).join("")}</nav></aside><div class="wrap"><header>${jembatan()}<div class="atas"><button type="button" id="menu" aria-label="Tampilkan menu" aria-controls="samping">${ikon("M4 7h16M4 12h16M4 17h16")}</button><button type="button" id="tema"></button></div><h1>${TITLE}</h1><p class="cabang">Branch Blega</p><p class="moto">Growth · Quality · Performance</p><p class="ringkas">Business Intelligence &amp; Performance Overview</p><p><strong>${sekarang}</strong></p></header><main><div id="tab-disb">${disb}${k ? kartuJenis(k) : ""}${tr.html}</div><div id="tab-repayment" hidden>${repayment}${mitra.html}</div><div id="tab-simulasi" hidden><section><div class="skala dwi"><button type="button" data-fc="disb">Disbursement</button><button type="button" data-fc="repay">Repayment</button></div></section><div data-forecast="disb">${sim.disb}</div><div data-forecast="repay" hidden>${sim.repay}</div></div></main></div><script>const D=${data};${CLIENT}${SCRIPT}</script></html>`;
+  return `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${TITLE}</title><script>${TEMA_AWAL}</script><link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;600;700&display=swap" rel="stylesheet"><style>${CSS}</style><div id="tirai"></div><aside id="samping"><div class="merek"><div><b>Monitoring</b><small>Branch Blega</small></div><button type="button" id="tutup" aria-label="Sembunyikan menu">${ikon("M4 5h16v14H4zM9 5v14")}</button></div><nav>${MENU.map(([id, nama, d]) => `<button type="button" data-tab="${id}">${ikon(d)}<span>${nama}</span></button>`).join("")}</nav></aside><div class="wrap"><header>${jembatan()}<div class="atas"><button type="button" id="menu" aria-label="Tampilkan menu" aria-controls="samping">${ikon("M4 7h16M4 12h16M4 17h16")}</button><strong class="tgl">${sekarang}</strong><button type="button" id="tema"></button></div><h1>${TITLE}</h1><p class="cabang">Branch Blega</p><p class="moto">Growth · Quality · Performance</p></header><main><div id="tab-disb">${disb}${k ? kartuJenis(k) : ""}${tr.html}</div><div id="tab-repayment" hidden>${repayment}${mitra.html}</div><div id="tab-simulasi" hidden><section><div class="skala dwi"><button type="button" data-fc="disb">Disbursement</button><button type="button" data-fc="repay">Repayment</button></div></section><div data-forecast="disb">${sim.disb}</div><div data-forecast="repay" hidden>${sim.repay}</div></div></main></div><script>const D=${data};${CLIENT}${SCRIPT}</script></html>`;
 }
