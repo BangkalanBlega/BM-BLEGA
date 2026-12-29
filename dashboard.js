@@ -243,7 +243,21 @@ export function command(text) {
   save({ ...load(), targetDisb: value });
   return `Target disb disimpan: ${rp(value)}`;
 }
-const TITLE = "Monitoring Amartha Blega";
+const TITLE = "AMARTHA BUSINESS MANAGEMENT";
+// ikon menu samping
+const ikon = (d) => `<svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const MENU = [["disb", "Disbursement", "M3 7h18v10H3zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"], ["repayment", "Repayment", "M5 12.5l4.5 4.5L19 7.5"], ["simulasi", "Forecast", "M4 17l5-5 4 4 7-8M15 8h5v5"]];
+// siluet Jembatan Suramadu: dua menara kabel di tengah dan tiang-tiang bentang pendekat
+function jembatan() {
+  let d = "";
+  for (let x = 20; x <= 1180; x += 58) if (Math.abs(x - 455) > 40 && Math.abs(x - 745) > 40) d += `M${x - 4} 204h8l3 56h-14z`;
+  let kabel = "";
+  for (const m of [455, 745]) {
+    d += `M${m - 22} 260L${m - 11} 22h7L${m - 11} 260zM${m + 22} 260L${m + 11} 22h-7L${m + 11} 260zM${m - 13} 92h26v7h-26zM${m - 17} 168h34v8h-34z`;
+    for (let i = 1; i <= 9; i++) kabel += `M${m - 8} ${28 + i * 7}L${m - i * 16} 196M${m + 8} ${28 + i * 7}L${m + i * 16} 196`;
+  }
+  return `<svg class="jembatan" viewBox="0 0 1200 260" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><path class="kabel" d="${kabel}"/><path d="M0 196h1200v10H0z${d}"/></svg>`;
+}
 const CSS = `
 :root{color-scheme:light;--bg:#f1f2f4;--card:#fff;--ink:#10201f;--mute:#667675;--teal:#174c4a;--soft:#e3e9e8;--ok:#0f8a4b;--bad:#c4322b;--badbg:#fdeceb}
 :root[data-theme=dark]{color-scheme:dark;--bg:#0f1817;--card:#182322;--ink:#eef4f3;--mute:#9bafad;--teal:#2a6f6b;--soft:#2b3a39;--ok:#4fd28c;--bad:#ff8a80;--badbg:#3a2321}
@@ -253,9 +267,8 @@ body{background:var(--bg);color:var(--ink);font:14px/1.45 "Inter Tight",system-u
 header,section,.tiles>div{background:var(--card);border-radius:16px;padding:16px;min-width:0}
 h1{font-size:21px;line-height:1.2}h2{font-size:16px}
 small,.mute{display:block;color:var(--mute);font-size:12px}
-nav{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:14px}
-nav button,.skala button{border:0;border-radius:10px;padding:10px 4px;background:var(--soft);color:var(--ink);font:600 14px "Inter Tight",system-ui,sans-serif;cursor:pointer}
-nav button[aria-selected=true],.skala button[aria-selected=true]{background:var(--teal);color:#fff}
+.skala button{border:0;border-radius:10px;padding:10px 4px;background:var(--soft);color:var(--ink);font:600 14px "Inter Tight",system-ui,sans-serif;cursor:pointer}
+.skala button[aria-selected=true]{background:var(--teal);color:#fff}
 .pct{font-size:36px;font-weight:700;line-height:1.05;letter-spacing:-.02em;margin:2px 0}
 .gap{background:var(--badbg);color:var(--bad);border-radius:10px;padding:10px 12px;font-weight:700;font-size:14px;margin:12px 0 8px}
 .gap.ok{background:var(--soft);color:var(--ok)}
@@ -279,8 +292,28 @@ input,select{width:100%;min-width:0;padding:9px;border-radius:10px;border:1px so
 .duo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.duo>div{background:var(--soft);border-radius:10px;padding:10px;overflow-wrap:anywhere}.duo b{display:block;font-size:16px}
 .dua{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}.dua .isi{margin:0}
 .aksi{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.aksi button{border:1px solid var(--soft);border-radius:8px;padding:6px 10px;background:none;color:var(--ink);cursor:pointer}
-.atas{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
-#tema{flex:none;border:1px solid var(--soft);border-radius:999px;padding:6px 12px;background:none;color:var(--ink);font:600 12px "Inter Tight",system-ui,sans-serif;cursor:pointer}
+header{position:relative;overflow:hidden;isolation:isolate;background:linear-gradient(180deg,#0b1514,#152422 55%,#1b302d);color:#fff;padding-bottom:64px}
+.jembatan{position:absolute;left:0;bottom:0;width:100%;height:auto;max-height:100%;z-index:-1;fill:#6fc5b5;opacity:.2;pointer-events:none}
+.jembatan .kabel{fill:none;stroke:#6fc5b5;stroke-width:1.2}
+header h1,header p{text-shadow:0 1px 6px rgba(0,0,0,.8)}
+.cabang{margin:8px 0 0;font-size:16px;font-weight:700;color:#c3d3d1;text-transform:uppercase}
+.moto{margin:0;padding-top:12px;border-top:1px solid rgba(255,255,255,.2);color:#6fd0bd;font-weight:700;text-transform:uppercase}
+.ringkas{margin:2px 0 10px;font-size:12px;color:#a9bdbb}
+.atas{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}
+#menu,#tutup{border:0;background:none;cursor:pointer;padding:6px;border-radius:8px;line-height:0;color:inherit}
+#menu{border:1px solid rgba(255,255,255,.35)}
+html[data-side=buka] #menu{visibility:hidden}
+.ik{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+aside{position:fixed;inset:0 auto 0 0;z-index:20;width:240px;max-width:82vw;overflow-y:auto;background:var(--card);border-right:1px solid var(--soft);padding:18px 12px;transform:translateX(-100%);visibility:hidden}
+html[data-side=buka] aside{transform:none;visibility:visible}
+.siap aside{transition:transform .2s,visibility .2s}
+.merek{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:0 8px 16px}.merek b{display:block;font-size:17px}
+nav{display:grid;gap:4px}
+nav button{display:flex;align-items:center;gap:12px;width:100%;border:0;border-left:4px solid transparent;border-radius:10px;padding:12px 10px;background:none;color:var(--ink);text-align:left;font:600 14px "Inter Tight",system-ui,sans-serif;cursor:pointer}
+nav button[aria-selected=true]{background:var(--soft);border-left-color:var(--teal)}
+#tirai{display:none;position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.5)}
+html[data-side=buka] #tirai{display:block}
+#tema{flex:none;margin-left:auto;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:6px 12px;background:rgba(0,0,0,.35);color:#fff;font:600 12px "Inter Tight",system-ui,sans-serif;cursor:pointer}
 .kal-nav{display:flex;justify-content:space-between;align-items:center;margin:12px 0 6px}
 .kal-nav button{border:0;border-radius:8px;width:36px;height:32px;background:var(--soft);color:var(--ink);font-size:20px;cursor:pointer}.kal-nav button:disabled{opacity:.35;cursor:default}
 .kal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:8px;text-align:center;max-width:420px}
@@ -296,13 +329,15 @@ input,select{width:100%;min-width:0;padding:9px;border-radius:10px;border:1px so
 .bpjudul{display:flex;justify-content:space-between;gap:8px;margin-top:14px;border-top:1px solid var(--soft);padding-top:10px}
 @media(min-width:900px){
 body{padding:28px}.wrap{max-width:1180px;gap:16px}
-header{display:grid;grid-template-columns:1fr 420px;column-gap:24px;align-items:center;padding:20px 24px}
-header h1{font-size:26px}header nav{grid-column:2;grid-row:1/span 3;margin:0}
+header{padding:24px 28px 56px}header h1{font-size:30px}.jembatan{left:auto;right:0;width:72%}
+html[data-side=buka] body{padding-left:268px}html[data-side=buka] #tirai{display:none}#tutup{display:block}
 main>div:not([hidden]),[data-forecast]:not([hidden]),.tiles{gap:16px}section{padding:24px}
-#tab-repayment:not([hidden]){grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
 .tiles>div{padding:18px 20px}.tiles b{font-size:16px}
 #tab-disb ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px}
 #tab-disb .pct{font-size:44px}
+}
+@media(min-width:1100px){
+#tab-repayment:not([hidden]){grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
 }
 `;
 const kurang = (n, target, paid) => Math.max(0, Math.ceil((n * target) / 100 - 1e-9) - paid);
@@ -658,7 +693,7 @@ hitung();
 `;
 
 // dijalankan sebelum halaman tampil supaya tidak berkedip
-const TEMA_AWAL = `try{var t=localStorage.getItem("tema")}catch(e){}document.documentElement.dataset.theme=t||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")`;
+const TEMA_AWAL = `try{var t=localStorage.getItem("tema")}catch(e){}document.documentElement.dataset.theme=t||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");try{var m=localStorage.getItem("menu")}catch(e){}document.documentElement.dataset.side=matchMedia("(min-width:900px)").matches&&m!=="0"?"buka":"tutup"`;
 const SCRIPT = `
 const akar = document.documentElement, tombolTema = document.getElementById("tema");
 const labelTema = () => (tombolTema.textContent = akar.dataset.theme === "dark" ? "Mode terang" : "Mode gelap");
@@ -668,6 +703,20 @@ tombolTema.onclick = () => {
   labelTema();
 };
 labelTema();
+const lebar = matchMedia("(min-width:900px)");
+const tombolMenu = document.getElementById("menu");
+function aturMenu(buka, simpan) {
+  akar.dataset.side = buka ? "buka" : "tutup";
+  tombolMenu.setAttribute("aria-expanded", buka);
+  // pilihan hanya diingat di layar lebar; di HP menu selalu mulai tertutup
+  if (simpan && lebar.matches) try { localStorage.setItem("menu", buka ? "1" : "0"); } catch {}
+}
+aturMenu(akar.dataset.side === "buka");
+tombolMenu.onclick = () => aturMenu(true, true);
+document.getElementById("tutup").onclick = () => aturMenu(false, true);
+document.getElementById("tirai").onclick = () => aturMenu(false);
+addEventListener("keydown", (e) => { if (e.key === "Escape" && !lebar.matches) aturMenu(false); });
+requestAnimationFrame(() => akar.classList.add("siap"));
 const tabs = [...document.querySelectorAll("nav button")];
 function buka(id) {
   if (id !== "repayment" && id !== "simulasi") id = "disb";
@@ -675,7 +724,7 @@ function buka(id) {
   document.querySelectorAll("main > div").forEach((d) => (d.hidden = d.id !== "tab-" + id));
   history.replaceState(null, "", location.pathname + location.search + "#" + id);
 }
-tabs.forEach((b) => (b.onclick = () => { buka(b.dataset.tab); if (b.dataset.tab === "disb" && D.trend.list.length) grafik(baca("skala") || "Harian"); }));
+tabs.forEach((b) => (b.onclick = () => { buka(b.dataset.tab); if (!lebar.matches) aturMenu(false); scrollTo(0, 0); if (b.dataset.tab === "disb" && D.trend.list.length) grafik(baca("skala") || "Harian"); }));
 buka(location.hash.slice(1));
 if (D.trend.list.length) grafik(baca("skala") || "Harian");
 // pilihan versi kartu Current diingat saat refresh otomatis
@@ -701,7 +750,7 @@ document.querySelectorAll("details[data-k]").forEach((d) => {
   d.ontoggle = () => { try { sessionStorage.setItem(d.dataset.k, d.open ? "1" : "0"); } catch {} };
 });
 setInterval(() => {
-  if (!["INPUT", "SELECT"].includes(document.activeElement?.tagName) && !document.querySelector("details.m[open], #pilihTgl[open]")) location.reload();
+  if (!["INPUT", "SELECT"].includes(document.activeElement?.tagName) && !document.querySelector("details.m[open], #pilihTgl[open]") && !(akar.dataset.side === "buka" && !lebar.matches)) location.reload();
 }, 60000);
 `;
 export function page(key) {
@@ -740,5 +789,5 @@ export function page(key) {
       ? `<section><h2>${def[0]}</h2>${isi}</section>`
       : `<section><h2>Current</h2><div class="skala dwi"><button type="button" data-cur="data">SuperSet</button><button type="button" data-cur="ops">Ngmis</button></div><div data-versi="data">${isi}</div><div data-versi="ops" hidden>${currentVsOps(s, def[1])}</div></section>`;
   }
-  return `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${TITLE}</title><script>${TEMA_AWAL}</script><link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;600;700&display=swap" rel="stylesheet"><style>${CSS}</style><div class="wrap"><header><div class="atas"><h1>${TITLE}</h1><button type="button" id="tema"></button></div><p class="mute">Growth &amp; Quality</p><p><strong>${sekarang}</strong></p><nav><button type="button" data-tab="disb">Disbursement</button><button type="button" data-tab="repayment">Repayment</button><button type="button" data-tab="simulasi">Forecast</button></nav></header><main><div id="tab-disb">${disb}${k ? kartuJenis(k) : ""}${tr.html}</div><div id="tab-repayment" hidden>${repayment}${mitra.html}</div><div id="tab-simulasi" hidden><section><div class="skala dwi"><button type="button" data-fc="disb">Disbursement</button><button type="button" data-fc="repay">Repayment</button></div></section><div data-forecast="disb">${sim.disb}</div><div data-forecast="repay" hidden>${sim.repay}</div></div></main></div><script>const D=${data};${CLIENT}${SCRIPT}</script></html>`;
+  return `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${TITLE}</title><script>${TEMA_AWAL}</script><link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;600;700&display=swap" rel="stylesheet"><style>${CSS}</style><div id="tirai"></div><aside id="samping"><div class="merek"><div><b>Monitoring</b><small>Branch Blega</small></div><button type="button" id="tutup" aria-label="Sembunyikan menu">${ikon("M4 5h16v14H4zM9 5v14")}</button></div><nav>${MENU.map(([id, nama, d]) => `<button type="button" data-tab="${id}">${ikon(d)}<span>${nama}</span></button>`).join("")}</nav></aside><div class="wrap"><header>${jembatan()}<div class="atas"><button type="button" id="menu" aria-label="Tampilkan menu" aria-controls="samping">${ikon("M4 7h16M4 12h16M4 17h16")}</button><button type="button" id="tema"></button></div><h1>${TITLE}</h1><p class="cabang">Branch Blega</p><p class="moto">Growth · Quality · Performance</p><p class="ringkas">Business Intelligence &amp; Performance Overview</p><p><strong>${sekarang}</strong></p></header><main><div id="tab-disb">${disb}${k ? kartuJenis(k) : ""}${tr.html}</div><div id="tab-repayment" hidden>${repayment}${mitra.html}</div><div id="tab-simulasi" hidden><section><div class="skala dwi"><button type="button" data-fc="disb">Disbursement</button><button type="button" data-fc="repay">Repayment</button></div></section><div data-forecast="disb">${sim.disb}</div><div data-forecast="repay" hidden>${sim.repay}</div></div></main></div><script>const D=${data};${CLIENT}${SCRIPT}</script></html>`;
 }
