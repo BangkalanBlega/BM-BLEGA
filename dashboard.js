@@ -311,8 +311,6 @@ const batang = (ratio, mark) => `<div class="bar"><i style="width:${Math.min(rat
 // ratio null = BP tanpa target disb
 const baris = (nama, ratio, mark, hasilBp, rincian) => `<li><div><strong>${esc(nama)}</strong><b>${ratio === null ? "-" : persen(ratio)}</b></div>${ratio === null ? "" : batang(ratio, mark)}<div>${hasilBp}</div><small>${rincian}</small></li>`;
 const dropdown = (id, isi) => `<details data-k="${id}"><summary>Lihat per BP</summary>${isi}</details>`;
-// aturan hitung disembunyikan, muncul kalau diklik
-const keterangan = (id, isi) => `<details data-k="ket-${id}"><summary>Keterangan</summary><small>${isi}</small></details>`;
 const KIRIM_ULANG = "<p>Rincian BP belum ada. Kirim ulang filenya lewat WhatsApp.</p>";
 
 function card(title, ratio, ok, head, detail, note, mark, extra = "") {
@@ -408,7 +406,7 @@ function currentVsOps(s, target) {
   return isiKartu(n ? (paid / n) * 100 : 0, !gap, gap ? `Kurang ${gap} loan` : "Target tercapai",
     `${paid} paid, ${n - paid - tidakAda} belum paid, dari ${n} loan`,
     `Current diperbarui ${waktu(cur)}<br>Ops Report diperbarui ${waktu(ops)}`,
-    target, keterangan("CurrentOps", `${tutup} loan CLOSED dan sudah bayar di current dihitung paid.<br>${tidakAda} loan tidak ada di Ops Report (belum dihitung paid).`) + dropdown("CurrentOps", perBpnya) + (!tidakAda ? "" : `<details data-k="hilang"><summary>Loan tidak ditemukan (${tidakAda})</summary>` +
+    target, dropdown("CurrentOps", perBpnya) + (!tidakAda ? "" : `<details data-k="hilang"><summary>Loan tidak ditemukan (${tidakAda})</summary>` +
       (hilang.length ? `<small>Dicocokkan dari kolom "${esc(cur.custDari)}" di file current.</small><ul>${hilang.join("")}</ul>` : "<p>Kirim ulang file current lewat WhatsApp untuk melihat daftarnya.</p>") + "</details>"));
 }
 const waktu = (d) => new Date(d.at).toLocaleString("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -733,13 +731,10 @@ export function page(key) {
     if (g) {
       // peringatan (data belum lengkap) tetap terlihat di summary
       const masalah = (c) => /kirim ulang|semua cabang/i.test(c);
-      const periode = [...new Set(g.files.map((d) => d.periode).filter(Boolean))];
-      const rincian = g.catatan.filter((c) => !masalah(c)).map(esc)
-        .concat(`Restruktur dikeluarkan: ${g.restru}`, periode.map((p) => "Periode data: " + esc(p)));
       const tampil = g.catatan.filter(masalah).map(esc)
         .concat(kurangFile(g).replace("\n", ""), [...new Set(g.files.map((d) => `Diperbarui ${at(d)}`))]).filter(Boolean);
       isi = isiKartu(g.pct, !g.gap, hasil(g), `${g.paid} dari ${g.n} loan bayar`, tampil.join("<br>"), g.target,
-        keterangan(g.name, rincian.join("<br>")) + dropdown(g.name, bpRepayment(g.files, g.target)));
+        dropdown(g.name, bpRepayment(g.files, g.target)));
     }
     repayment += def[0] !== "Current"
       ? `<section><h2>${def[0]}</h2>${isi}</section>`
