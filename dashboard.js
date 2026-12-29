@@ -39,6 +39,15 @@ const kolomApproveUk = (head) => {
   const i = head.findIndex((h) => /approv\w*uk|uk\w*approv/.test(h) && /tgl|tanggal|date|waktu|_at$/.test(h));
   return i >= 0 ? i : head.indexOf("approve_uk");
 };
+// Kolom penanda New / Subsequent, mis. loan_type, tipe_mitra, loan_cycle, loan_ke
+const kolomJenis = (head) => head.findIndex((h) => /^(loan|mitra|borrower|customer)_?(type|tipe|category|kategori|cycle|sequence|ke)$|^(tipe|jenis)_(loan|mitra|pinjaman|nasabah)$|new_?(or_?|vs_?)?(sub|repeat)|^(cycle|siklus|loan_cycle_number)$/.test(h));
+const jenisLoan = (v) => {
+  const t = String(v ?? "").trim().toLowerCase();
+  if (/sub|repeat|lanjut|lama/.test(t)) return "sub";
+  if (/new|baru/.test(t)) return "baru";
+  if (/^\d+(\.0+)?$/.test(t) && +t > 0) return +t === 1 ? "baru" : "sub";
+  return "lain";
+};
 const cari = (head, daftar) => daftar.map((n) => head.indexOf(n)).find((i) => i >= 0) ?? -1;
 const iso = (d) => d.toISOString().slice(0, 10);
 const hariIni = () => iso(new Date(Date.now() + 7 * 3600e3)); // WIB
@@ -81,7 +90,18 @@ export function summarize(type, { header, rows }) {
       }
       uk = [...m].map(([tgl, list]) => ({ tgl, ...hitung(list) }));
     }
-    return { ...hitung(rows), uk, kolom: uk ? undefined : head, bp: perBp(rows, head.indexOf("bp"), hitung) };
+    const j = kolomJenis(head), bpi = head.indexOf("bp");
+    const rekap = (list) => {
+      const h = { baru: { n: 0, rp: 0 }, sub: { n: 0, rp: 0 }, lain: { n: 0, rp: 0 } };
+      for (const r of list) {
+        if (!["sudah cair", "menunggu pencairan"].includes(String(r[s]).trim().toLowerCase())) continue;
+        const o = h[jenisLoan(r[j])];
+        o.n++; o.rp += num(r[p]);
+      }
+      return h;
+    };
+    const jenis = j < 0 ? { kolom: head } : { total: rekap(rows), bp: perBp(rows, bpi, rekap) };
+    return { ...hitung(rows), jenis, uk, kolom: uk ? undefined : head, bp: perBp(rows, head.indexOf("bp"), hitung) };
   }
   if (!groupOf(type)) return null;
   const p = col("payment_min_1x"), x = col("is_loan_restructured");
@@ -197,6 +217,8 @@ details.m{margin-top:0;padding:10px 0;border-top:1px solid var(--soft)}details.m
 .filter{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}label{display:grid;gap:4px;font-size:12px;color:var(--mute);min-width:0}
 input,select{width:100%;min-width:0;padding:9px;border-radius:10px;border:1px solid var(--soft);background:var(--card);color:var(--ink);font:16px system-ui,sans-serif}
 .isi{margin-top:10px}.full{grid-column:1/-1}
+#tab-simulasi .dua{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}.dua .isi{margin:0}
+.aksi,#daftarTgl{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.aksi button,#daftarTgl button{border:1px solid var(--soft);border-radius:8px;padding:6px 10px;background:none;color:var(--ink);cursor:pointer}#daftarTgl button[aria-pressed=true]{background:var(--teal);color:#fff}
 @media(min-width:900px){
 body{padding:28px}.wrap{max-width:1180px;gap:16px}
 header{display:grid;grid-template-columns:1fr 420px;column-gap:24px;align-items:center;padding:20px 24px}
@@ -239,6 +261,16 @@ function bpDisb(k, target) {
   }).join("")}</ul>`;
 }
 
+function kartuJenis(k) {
+  const judul = "<h2>New dan Subsequent</h2>";
+  const j = k.jenis;
+  if (!j) return `<section>${judul}<p>Kirim ulang file KP Daily lewat WhatsApp.</p></section>`;
+  if (j.kolom) return `<section>${judul}<p class="short">Kolom New/Subsequent tidak dikenali. Kolom di file: ${esc(j.kolom.join(", "))}</p></section>`;
+  const nama = [["baru", "New"], ["sub", "Subsequent"], ["lain", "Tidak dikenali"]];
+  const isi = (h) => nama.filter(([x]) => x !== "lain" || h.lain.n).map(([x, label]) => `${label}: <strong>${h[x].n}</strong> loan, ${rp(h[x].rp)}`).join("<br>");
+  return `<section>${judul}<p>${isi(j.total)}</p>${j.bp ? `<ul>${j.bp.map((v) => `<li><div><strong>${esc(v.nama)}</strong></div><div>${isi(v)}</div></li>`).join("")}</ul>` : ""}<small>Hanya yang sudah cair dan menunggu pencairan.</small></section>`;
+}
+
 function bpRepayment(files, target) {
   const m = new Map();
   for (const f of files) {
@@ -269,7 +301,7 @@ function trend(k, s) {
   list.sort((a, b) => a.tgl.localeCompare(b.tgl));
   const html = !list.length
     ? '<section><h2>Trend approve UK</h2><p>Belum ada data. Kirim ulang file KP Daily.</p></section>'
-    : `<section><h2>Trend approve UK</h2><div class="skala">${["Harian", "Mingguan", "Bulanan"].map((t) => `<button type="button" data-skala="${t}">${t}</button>`).join("")}</div><div class="legenda"><span><i></i>Sudah cair</span><span><s></s>Menunggu cair</span></div><div id="grafik"></div><p id="rincian"></p><small>${catatan}</small></section>`;
+    : `<section><h2>Trend approve UK</h2><div class="skala">${["Harian", "Mingguan", "Bulanan"].map((t) => `<button type="button" data-skala="${t}">${t}</button>`).join("")}</div><div class="legenda"><span><i></i>Sudah cair</span><span><s></s>Menunggu cair</span></div><details id="pilihTgl"><summary>Filter tanggal: <span id="infoTgl"></span></summary><div class="aksi"><button type="button" id="tglSemua">Semua</button><button type="button" id="tglKosong">Kosongkan</button></div><div id="daftarTgl"></div></details><div id="grafik"></div><p id="rincian"></p><small>${catatan}</small></section>`;
   return { data: { list }, html };
 }
 
@@ -307,10 +339,10 @@ function simulasi(s) {
     const data = new Map((k.bp || []).map((v) => [kunci(v.nama), v]));
     sim.bp = BP_DISB.map((nama) => ({ nama, rp: data.has(kunci(nama)) ? capaiDisb(data.get(kunci(nama))).rp : 0 }));
   }
-  let html = `<section><h2>Sisa hari kerja</h2>${isian("sHari", `Senin-Jumat sisa bulan ini: ${sisaHariKerja()}`)}</section>`;
+  let html = `<section class="dua">${isian("sHari", `Sisa hari kerja (Senin-Jumat: ${sisaHariKerja()})`)}${isian("sTarget", "Forecast persen disb (%)")}</section>`;
   sim.hari = sisaHariKerja();
-  if (k && target) html += `<section><h2>Simulasi disbursement</h2><div id="oDisb"></div>${isian("sTarget", "Mau kejar berapa persen?")}<div id="oKejar"></div>${sim.bp.map((v, i) => isian("sd" + i, `${esc(v.nama)}, tambahan (juta Rp)`)).join("")}</section>`;
-  else html += "<section><h2>Simulasi disbursement</h2><p>Perlu file KP Daily dan target disb.</p></section>";
+  if (k && target) html += `<section><h2>Forecast disbursement</h2><div id="oDisb"></div><div id="oKejar"></div><div id="oBp"></div>${sim.bp.map((v, i) => isian("sd" + i, `${esc(v.nama)}, tambahan (juta Rp)`)).join("")}</section>`;
+  else html += "<section><h2>Forecast disbursement</h2><p>Perlu file KP Daily dan target disb.</p></section>";
   for (const def of GROUPS) {
     const g = gabung(s, def);
     if (!g) continue;
@@ -322,7 +354,7 @@ function simulasi(s) {
     }
     const i = sim.bucket.length, bp = [...m.values()];
     sim.bucket.push({ n: g.n, paid: g.paid, target: g.target, sisa: bp.map((v) => v.n - v.paid) });
-    html += `<section><h2>Simulasi ${g.name}</h2><div id="oR${i}"></div>${bp.map((v, j) => isian(`sr${i}_${j}`, `${esc(v.nama)}, tambahan loan bayar (belum ${v.n - v.paid})`)).join("")}</section>`;
+    html += `<section><h2>Forecast ${g.name}</h2><div id="oR${i}"></div>${bp.map((v, j) => isian(`sr${i}_${j}`, `${esc(v.nama)}, tambahan loan bayar (belum ${v.n - v.paid})`)).join("")}</section>`;
   }
   return { sim, html };
 }
@@ -356,18 +388,41 @@ function saring() {
   const kejar = r.filter((m) => m[3] !== "Bayar");
   $("jumlah").textContent = r.length + " loan: " + hit("Bayar") + " bayar, " + hit("Kurang Bayar") + " kurang bayar, " + hit("Belum") + " belum" +
     (kejar.some((m) => m[6] !== null) ? ". Harus dikejar " + rp(kejar.reduce((t, m) => t + (m[6] || 0), 0)) + (kejar.some((m) => m[6] === null) ? " (sebagian tanpa nominal)" : "") : "");
-  $("mitra").innerHTML = r.map((m) => '<details class="m" data-m="' + aman(m[7]) + '"' + (terbuka.has(m[7]) ? " open" : "") + '><summary><span>' + aman(m[1]) + '</span><em class="' + KELAS[m[3]] + '">' + m[3] + "</em></summary><small>" + aman(m[0]) + " - " + aman(m[2]) + "</small><p>Angsuran: <strong>" + uang(m[4]) + "</strong><br>Sudah dibayar: " + uang(m[5]) + "<br>Kurang: <strong>" + uang(m[6]) + "</strong></p></details>").join("");
+  $("mitra").innerHTML = !(b || a || st || q) ? '<p class="mute">Pilih filter atau cari nama untuk menampilkan mitra.</p>' : r.map((m) => '<details class="m" data-m="' + aman(m[7]) + '"' + (terbuka.has(m[7]) ? " open" : "") + '><summary><span>' + aman(m[1]) + '</span><em class="' + KELAS[m[3]] + '">' + m[3] + "</em></summary><small>" + aman(m[0]) + " - " + aman(m[2]) + "</small><p>Angsuran: <strong>" + uang(m[4]) + "</strong><br>Sudah dibayar: " + uang(m[5]) + "<br>Kurang: <strong>" + uang(m[6]) + "</strong></p></details>").join("");
   document.querySelectorAll("details.m").forEach((d) => (d.ontoggle = () => {
     d.open ? terbuka.add(d.dataset.m) : terbuka.delete(d.dataset.m);
     tulis("mitraBuka", JSON.stringify([...terbuka]));
   }));
 }
+let sembunyi = new Set();
+try { sembunyi = new Set(JSON.parse(baca("tglSembunyi") || "[]")); } catch {}
+let skalaAktif = "Harian";
+function pakaiTgl() {
+  tulis("tglSembunyi", JSON.stringify([...sembunyi]));
+  grafik(skalaAktif);
+}
+function filterTgl() {
+  if (!$("daftarTgl")) return;
+  const semua = [...new Set(D.trend.list.map((v) => v.tgl))];
+  $("daftarTgl").innerHTML = semua.map((t) => '<button type="button" data-t="' + t + '" aria-pressed="' + !sembunyi.has(t) + '">' + new Date(t + "T00:00:00Z").toLocaleDateString("id-ID", { timeZone: "UTC", day: "numeric", month: "short" }) + "</button>").join("");
+  [...$("daftarTgl").children].forEach((b) => (b.onclick = () => {
+    const t = b.dataset.t;
+    sembunyi.has(t) ? sembunyi.delete(t) : sembunyi.add(t);
+    pakaiTgl();
+  }));
+  $("tglSemua").onclick = () => { sembunyi.clear(); pakaiTgl(); };
+  $("tglKosong").onclick = () => { sembunyi = new Set(semua); pakaiTgl(); };
+  const n = semua.filter((t) => !sembunyi.has(t)).length;
+  $("infoTgl").textContent = n === semua.length ? "semua tanggal" : n + " dari " + semua.length + " tanggal";
+}
 function grafik(skala) {
   if (!$("grafik")) return;
   tulis("skala", skala);
+  skalaAktif = skala;
+  filterTgl();
   const T = D.trend, m = new Map();
   const tg = (t, o) => new Date(t + "T00:00:00Z").toLocaleDateString("id-ID", { timeZone: "UTC", ...o });
-  for (const v of T.list) {
+  for (const v of T.list.filter((x) => !sembunyi.has(x.tgl))) {
     let k = v.tgl;
     if (skala === "Bulanan") k = v.tgl.slice(0, 7) + "-01";
     if (skala === "Mingguan") {
@@ -386,6 +441,7 @@ function grafik(skala) {
   $("grafik").innerHTML = list.map((o, i) => '<button type="button" data-i="' + i + '"><small>' + jt(o.c + o.t) + '</small><span><s style="height:' + (o.t / max) * 100 + '%"></s><i style="height:' + (Math.max(0, o.c) / max) * 100 + '%"></i></span><small>' + nama(o) + "</small></button>").join("");
   const tampil = (i) => {
     const o = list[i];
+    if (!o) return ($("rincian").textContent = "Belum ada tanggal yang dipilih.");
     $("rincian").innerHTML = "<strong>" + nama(o) + "</strong><br>Approve UK " + rp(o.c + o.t) + " (" + (o.cn + o.tn) + " pinjaman)<br>Sudah cair " + rp(o.c) + " (" + o.cn + ")<br>Menunggu cair " + rp(o.t) + " (" + o.tn + ")";
     [...$("grafik").children].forEach((b, j) => b.setAttribute("aria-pressed", j === i));
   };
@@ -401,20 +457,16 @@ function hitung() {
   if ($("oDisb")) {
     const add = S.bp.map((v, i) => nilai("sd" + i) * 1e6);
     const total = S.total + add.reduce((a, b) => a + b, 0), gap = Math.max(0, S.target - total);
-    $("oDisb").innerHTML = '<div class="pct">' + pct(total / S.target * 100) + "</div><p>" + rp(total) + " dari " + rp(S.target) + '</p><div class="gap ' + (gap ? "" : "ok") + '">' + (gap ? "Kurang " + rp(gap) + (hari ? "<br>Perlu " + rp(gap / hari) + " per hari" : "") : "Target tercapai") + "</div>" +
-      S.bp.map((v, i) => "<small>" + aman(v.nama) + ": " + pct((v.rp + add[i]) / (S.target / S.bp.length) * 100) + "</small>").join("");
+    $("oDisb").innerHTML = '<div class="pct">' + pct(total / S.target * 100) + "</div><p>" + rp(total) + " dari " + rp(S.target) + '</p><div class="gap ' + (gap ? "" : "ok") + '">' + (gap ? "Kurang " + rp(gap) + (hari ? "<br>Perlu " + rp(gap / hari) + " per hari" : "") : "Target tercapai") + "</div>";
+    const juta = (n) => "Rp " + (n / 1e6).toLocaleString("id-ID", { maximumFractionDigits: 2 }) + " juta";
+    $("oBp").innerHTML = "<p>" + S.bp.map((v, i) => aman(v.nama) + ": <strong>" + juta(v.rp + add[i]) + " (" + pct((v.rp + add[i]) / (S.target / S.bp.length) * 100) + ")</strong>").join("<br>") + "</p><p>Total penambahan manual: <strong>" + juta(total - S.total) + "</strong></p>";
   }
   if ($("oKejar")) {
     const persenKejar = nilai("sTarget");
     const tambah = S.bp.map((v, i) => nilai("sd" + i) * 1e6);
     const total = S.total + tambah.reduce((a, b) => a + b, 0);
-    const perHari = (n) => (n && hari ? " (" + rp(n / hari) + " per hari)" : "");
     const lagi = Math.max(0, S.target * persenKejar / 100 - total);
-    $("oKejar").innerHTML = !persenKejar ? "" : '<div class="gap ' + (lagi ? "" : "ok") + '">' + (lagi ? "Untuk " + pct(persenKejar) + " butuh " + rp(lagi) + " lagi" + (hari ? "<br>" + rp(lagi / hari) + " per hari, " + hari + " hari" : "<br>Sisa hari kerja 0") : pct(persenKejar) + " sudah tercapai") + "</div>" +
-      S.bp.map((v, i) => {
-        const n = Math.max(0, S.target / S.bp.length * persenKejar / 100 - v.rp - tambah[i]);
-        return "<small>" + aman(v.nama) + ": " + (n ? "butuh " + rp(n) + perHari(n) : "tercapai") + "</small>";
-      }).join("");
+    $("oKejar").innerHTML = !persenKejar ? "" : '<div class="gap ' + (lagi ? "" : "ok") + '">' + (lagi ? "Untuk " + pct(persenKejar) + " butuh " + rp(lagi) + " lagi" + (hari ? "<br>" + rp(lagi / hari) + " per hari, " + hari + " hari" : "<br>Sisa hari kerja 0") : pct(persenKejar) + " sudah tercapai") + "</div>";
   }
   S.bucket.forEach((g, i) => {
     const paid = g.paid + g.sisa.reduce((a, sisa, j) => a + Math.min(sisa, Math.floor(nilai("sr" + i + "_" + j))), 0);
@@ -443,7 +495,7 @@ document.querySelectorAll("details[data-k]").forEach((d) => {
   d.ontoggle = () => { try { sessionStorage.setItem(d.dataset.k, d.open ? "1" : "0"); } catch {} };
 });
 setInterval(() => {
-  if (!["INPUT", "SELECT"].includes(document.activeElement?.tagName) && !document.querySelector("details.m[open]")) location.reload();
+  if (!["INPUT", "SELECT"].includes(document.activeElement?.tagName) && !document.querySelector("details.m[open], #pilihTgl[open]")) location.reload();
 }, 60000);
 `;
 export function page(key) {
@@ -476,5 +528,5 @@ export function page(key) {
         `Restruktur dikeluarkan: ${g.restru}${kurangFile(g).replace("\n", "<br>")}<br>` +
         [...new Set(g.files.map((d) => `${esc(d.periode)}, diperbarui ${at(d)}`))].join("<br>"), g.target, dropdown(g.name, bpRepayment(g.files, g.target)));
   }
-  return `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${TITLE}</title><link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;600;700&display=swap" rel="stylesheet"><style>${CSS}</style><div class="wrap"><header><h1>${TITLE}</h1><p class="mute">Growth &amp; Quality</p><p><strong>${sekarang}</strong></p><nav><button type="button" data-tab="disb">Disbursement</button><button type="button" data-tab="repayment">Repayment</button><button type="button" data-tab="simulasi">Simulasi</button></nav></header><main><div id="tab-disb">${disb}${tr.html}</div><div id="tab-repayment" hidden>${repayment}${mitra.html}</div><div id="tab-simulasi" hidden>${sim.html}</div></main></div><script>const D=${data};${CLIENT}${SCRIPT}</script></html>`;
+  return `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${TITLE}</title><link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;600;700&display=swap" rel="stylesheet"><style>${CSS}</style><div class="wrap"><header><h1>${TITLE}</h1><p class="mute">Growth &amp; Quality</p><p><strong>${sekarang}</strong></p><nav><button type="button" data-tab="disb">Disbursement</button><button type="button" data-tab="repayment">Repayment</button><button type="button" data-tab="simulasi">Forecast</button></nav></header><main><div id="tab-disb">${disb}${k ? kartuJenis(k) : ""}${tr.html}</div><div id="tab-repayment" hidden>${repayment}${mitra.html}</div><div id="tab-simulasi" hidden>${sim.html}</div></main></div><script>const D=${data};${CLIENT}${SCRIPT}</script></html>`;
 }
