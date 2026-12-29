@@ -313,7 +313,7 @@ nav button{display:flex;align-items:center;gap:12px;width:100%;border:0;border-l
 nav button[aria-selected=true]{background:var(--soft);border-left-color:var(--teal)}
 #tirai{display:none;position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.5)}
 html[data-side=buka] #tirai{display:block}
-#tema{flex:none;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:6px 12px;background:rgba(0,0,0,.35);color:#fff;font:600 12px "Inter Tight",system-ui,sans-serif;cursor:pointer}
+#tema{flex:none;display:grid;place-items:center;width:34px;height:34px;padding:0;border:1px solid rgba(255,255,255,.35);border-radius:50%;background:rgba(0,0,0,.35);color:#fff;cursor:pointer}
 .kal-nav{display:flex;justify-content:space-between;align-items:center;margin:12px 0 6px}
 .kal-nav button{border:0;border-radius:8px;width:36px;height:32px;background:var(--soft);color:var(--ink);font-size:20px;cursor:pointer}.kal-nav button:disabled{opacity:.35;cursor:default}
 .kal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:8px;text-align:center;max-width:420px}
@@ -696,7 +696,16 @@ hitung();
 const TEMA_AWAL = `try{var t=localStorage.getItem("tema")}catch(e){}document.documentElement.dataset.theme=t||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");try{var m=localStorage.getItem("menu")}catch(e){}document.documentElement.dataset.side=matchMedia("(min-width:900px)").matches&&m!=="0"?"buka":"tutup"`;
 const SCRIPT = `
 const akar = document.documentElement, tombolTema = document.getElementById("tema");
-const labelTema = () => (tombolTema.textContent = akar.dataset.theme === "dark" ? "Mode terang" : "Mode gelap");
+const svgTema = (isi) => '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + isi + '</svg>';
+const IKON_MATAHARI = svgTema('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>');
+const IKON_BULAN = svgTema('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>');
+const labelTema = () => {
+  const gelap = akar.dataset.theme === "dark";
+  const teks = gelap ? "Mode terang" : "Mode gelap";
+  tombolTema.innerHTML = gelap ? IKON_MATAHARI : IKON_BULAN;
+  tombolTema.title = teks;
+  tombolTema.setAttribute("aria-label", teks);
+};
 tombolTema.onclick = () => {
   akar.dataset.theme = akar.dataset.theme === "dark" ? "light" : "dark";
   try { localStorage.setItem("tema", akar.dataset.theme); } catch {}
