@@ -34,6 +34,16 @@ const KOLOM_MITRA = ["borrower_name", "client_name", "customer_name", "nama_mitr
 const KOLOM_KURANG = ["kurang_bayar", "overdue_amount", "total_overdue", "amount_overdue"];
 const KOLOM_ANGSURAN = ["angsuran", "nominal_angsuran", "total_angsuran", "installment", "installment_amount", "weekly_installment", "cicilan", "installment_due", "repayment_amount", "amount_due", "total_due"];
 const KOLOM_BAYAR = ["nominal_bayar", "jumlah_bayar", "total_bayar", "paid_amount", "amount_paid", "total_paid", "payment_amount", "total_payment"];
+const KOLOM_CABANG = ["branch_name", "branch", "nama_branch", "cabang", "nama_cabang", "point_name", "nama_point"];
+const KOLOM_CUST = ["customer_number", "cust_number", "customer_no", "cust_no", "nomor_customer", "no_customer", "customernumber", "customer_id"];
+const KOLOM_TAGIHAN = ["tagihan", "total_tagihan", "sisa_tagihan", "jumlah_tagihan", "nominal_tagihan", "outstanding_tagihan", "bill_amount", "billing_amount"];
+const CABANG = /blega/i;
+// file DPD yang hanya dihitung cabang Blega
+const HANYA_BLEGA = ["dpd31_60", "dpd61_90"];
+const noCust = (v) => kunci(v).replace(/^'+/, "").replace(/\.0+$/, "").replace(/^0+/, "");
+// tagihan 0 = "0", "0.00", "Rp 0", "-". Sel kosong tidak dianggap 0.
+const nol = (v) => /^(-|0+)$/.test(rapi(v).replace(/rp|[\s.,]/gi, ""));
+const restruktur = (v) => /^(yes|y|ya|true|1)$/i.test(String(v ?? "").trim());
 // Kolom tanggal approve UK, mis. tgl_approve_uk, tanggal_approval_uk, uk_approved_date
 const kolomApproveUk = (head) => {
   const i = head.findIndex((h) => /approv\w*uk|uk\w*approv/.test(h) && /tgl|tanggal|date|waktu|_at$/.test(h));
@@ -108,18 +118,37 @@ export function summarize(type, { header, rows }) {
     const jenis = j < 0 ? { kolom: head } : { total: rekap(rows), bp: perBp(rows, bpi, rekap), asing: [...asing].slice(0, 8) };
     return { ...hitung(rows), jenis, uk, kolom: uk ? undefined : head, bp: perBp(rows, head.indexOf("bp"), hitung) };
   }
+  if (/ops/i.test(type)) {
+    const c = cari(head, KOLOM_CUST), tg = cari(head, KOLOM_TAGIHAN);
+    if (c < 0 || tg < 0) throw new Error(`Kolom ${c < 0 ? "customer number" : "tagihan"} tidak ada di Ops Report. Kolom di file: ${head.join(", ")}`);
+    // satu customer bisa punya banyak baris: paid hanya kalau semua tagihannya 0
+    const ops = {};
+    for (const r of rows) {
+      const no = noCust(r[c]);
+      if (no) ops[no] = (ops[no] ?? true) && nol(r[tg]);
+    }
+    return { ops };
+  }
   if (!groupOf(type)) return null;
+  let luar = 0, cabangInfo = "";
+  if (HANYA_BLEGA.includes(type)) {
+    const c = cari(head, KOLOM_CABANG);
+    const blega = c < 0 ? [] : rows.filter((r) => CABANG.test(r[c]));
+    if (blega.length) { luar = rows.length - blega.length; rows = blega; }
+    else cabangInfo = c < 0 ? `Kolom cabang tidak ditemukan, semua cabang masih terhitung. Kolom di file: ${head.join(", ")}`
+      : `Tidak ada baris cabang Blega di kolom ${head[c]}, semua cabang masih terhitung.`;
+  }
   const p = col("payment_min_1x"), x = col("is_loan_restructured");
   const yes = (v) => String(v).trim().toLowerCase() === "yes";
   const hitung = (list) => {
-    const aktif = list.filter((r) => !yes(r[x])); // loan restruktur dibuang
+    const aktif = list.filter((r) => !restruktur(r[x])); // loan restruktur dibuang
     return { n: aktif.length, paid: aktif.filter((r) => yes(r[p])).length, restru: list.length - aktif.length };
   };
   const nm = cari(head, KOLOM_MITRA), ag = head.indexOf("agent_fullname");
   const ka = cari(head, KOLOM_ANGSURAN), kby = cari(head, KOLOM_BAYAR), kb = cari(head, KOLOM_KURANG);
   const isi = (r, i) => (i < 0 || rapi(r[i]) === "" ? null : num(String(r[i]).replace(/rp|\s/gi, "")));
   // [nama, BP, status, angsuran, dibayar, kurang]; null = tidak ada di file
-  const mitra = nm < 0 ? null : rows.filter((r) => !yes(r[x])).map((r) => {
+  const mitra = nm < 0 ? null : rows.filter((r) => !restruktur(r[x])).map((r) => {
     const angsuran = isi(r, ka);
     let bayar = isi(r, kby), sisa = isi(r, kb);
     if (bayar === null && angsuran !== null && sisa !== null) bayar = Math.max(0, angsuran - sisa);
@@ -131,7 +160,14 @@ export function summarize(type, { header, rows }) {
     return [rapi(r[nm]) || "Tanpa nama", (ag >= 0 && rapi(r[ag])) || "Tanpa nama", st, angsuran, bayar, sisa];
   });
   const perluKolom = nm < 0 || ka < 0 || (kby < 0 && kb < 0);
-  return { ...hitung(rows), mitra, kolom: perluKolom ? head : undefined, bp: perBp(rows, ag, hitung) };
+  // nomor customer loan current, untuk dicocokkan dengan Ops Report
+  let cust, custKolom;
+  if (type === "current") {
+    const c = cari(head, KOLOM_CUST);
+    if (c < 0) custKolom = head;
+    else cust = rows.filter((r) => !restruktur(r[x])).map((r) => [noCust(r[c]), (ag >= 0 && rapi(r[ag])) || "Tanpa nama"]);
+  }
+  return { ...hitung(rows), luar, cabangInfo, cust, custKolom, mitra, kolom: perluKolom ? head : undefined, bp: perBp(rows, ag, hitung) };
 }
 function gabung(s, [name, target, types]) {
   const ada = types.filter((t) => s.data?.[t]);
@@ -143,6 +179,11 @@ function gabung(s, [name, target, types]) {
     gap: Math.max(0, Math.ceil((n * target) / 100 - 1e-9) - paid),
     belum: types.filter((t) => !s.data[t]),
     files: ada.map((t) => s.data[t]),
+    catatan: ada.filter((t) => HANYA_BLEGA.includes(t)).map((t) => {
+      const d = s.data[t];
+      if (d.luar === undefined) return `DPD ${label[t]}: kirim ulang filenya supaya hanya cabang Blega yang dihitung.`;
+      return `DPD ${label[t]}: ${d.n} loan (cabang lain dikeluarkan: ${d.luar})${d.cabangInfo ? ". " + d.cabangInfo : ""}`;
+    }),
   };
 }
 const label = { dpd31_60: "31-60", dpd61_90: "61-90" };
@@ -155,10 +196,11 @@ export function record(type, data) {
   if (!r) return "";
   const i = data.header.map(norm).indexOf(type === "kpDaily" ? "month" : "week_progress");
   const s = load();
-  (s.data ??= {})[type] = { ...r, periode: i < 0 ? "" : String(data.rows[0][i]), at: Date.now() };
+  (s.data ??= {})[r.ops ? "opsReport" : type] = { ...r, periode: i < 0 ? "" : String(data.rows[0][i]), at: Date.now() };
   // arsip per periode supaya trend bulanan tetap ada setelah ganti bulan
   if (type === "kpDaily" && r.uk) (s.arsipUK ??= {})[s.data[type].periode] = r.uk;
   save(s);
+  if (r.ops) return `Ops Report tersimpan: ${Object.keys(r.ops).length} customer`;
   if (type !== "kpDaily") {
     const g = gabung(s, groupOf(type));
     return `${g.name}: ${persen(g.pct)} (target ${persen(g.target)})\n${hasil(g)}${kurangFile(g)}`;
@@ -196,7 +238,7 @@ body{background:var(--bg);color:var(--ink);font:14px/1.45 "Inter Tight",system-u
 header,section,.tiles>div{background:var(--card);border-radius:16px;padding:16px;min-width:0}
 h1{font-size:21px;line-height:1.2}h2{font-size:16px}
 small,.mute{display:block;color:var(--mute);font-size:12px}
-nav{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:14px}
+nav{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:14px}
 nav button,.skala button{border:0;border-radius:10px;padding:10px 4px;background:var(--soft);color:var(--ink);font:600 14px "Inter Tight",system-ui,sans-serif;cursor:pointer}
 nav button[aria-selected=true],.skala button[aria-selected=true]{background:var(--teal);color:#fff}
 .pct{font-size:36px;font-weight:700;line-height:1.05;letter-spacing:-.02em;margin:2px 0}
@@ -213,13 +255,14 @@ li>div:first-child{display:flex;justify-content:space-between;align-items:baseli
 li .bar{height:8px;margin:6px 0}em{font-style:normal;font-weight:600}.short{color:var(--bad)}.ok{color:var(--ok)}
 p{margin:6px 0}
 .skala{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0}
+.skala.dwi{grid-template-columns:1fr 1fr}
 .legenda{display:flex;gap:14px;font-size:12px;color:var(--mute)}.legenda i,.legenda s{display:inline-block;width:10px;height:10px;margin-right:4px;background:var(--teal)}.legenda s{background:#e0a030}
 details.m{margin-top:0;padding:10px 0;border-top:1px solid var(--soft)}details.m summary{display:flex;justify-content:space-between;gap:8px}.warn{color:#c77d0a}
 .filter{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}label{display:grid;gap:4px;font-size:12px;color:var(--mute);min-width:0}
 input,select{width:100%;min-width:0;padding:9px;border-radius:10px;border:1px solid var(--soft);background:var(--card);color:var(--ink);font:16px system-ui,sans-serif}
 .isi{margin-top:10px}.full{grid-column:1/-1}
 .duo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.duo>div{background:var(--soft);border-radius:10px;padding:10px;overflow-wrap:anywhere}.duo b{display:block;font-size:16px}
-#tab-simulasi .dua{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}.dua .isi{margin:0}
+.dua{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}.dua .isi{margin:0}
 .aksi{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.aksi button{border:1px solid var(--soft);border-radius:8px;padding:6px 10px;background:none;color:var(--ink);cursor:pointer}
 .atas{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
 #tema{flex:none;border:1px solid var(--soft);border-radius:999px;padding:6px 12px;background:none;color:var(--ink);font:600 12px "Inter Tight",system-ui,sans-serif;cursor:pointer}
@@ -256,8 +299,11 @@ const dropdown = (id, isi) => `<details data-k="${id}"><summary>Lihat per BP</su
 const KIRIM_ULANG = "<p>Rincian BP belum ada. Kirim ulang filenya lewat WhatsApp.</p>";
 
 function card(title, ratio, ok, head, detail, note, mark, extra = "") {
+  return `<section><h2>${title}</h2>${isiKartu(ratio, ok, head, detail, note, mark, extra)}</section>`;
+}
+function isiKartu(ratio, ok, head, detail, note, mark, extra = "") {
   const pct = ratio === null ? "-" : persen(ratio);
-  return `<section><h2>${title}</h2><div class="pct">${pct}</div><p class="mute">${detail}</p>${batang(ratio || 0, mark)}${mark ? `<small>Garis merah: target ${persen(mark)}</small>` : ""}<div class="gap ${ok ? "ok" : ""}">${head}</div><small>${note}</small>${extra}</section>`;
+  return `<div class="pct">${pct}</div><p class="mute">${detail}</p>${batang(ratio || 0, mark)}${mark ? `<small>Garis merah: target ${persen(mark)}</small>` : ""}<div class="gap ${ok ? "ok" : ""}">${head}</div><small>${note}</small>${extra}`;
 }
 
 function bpDisb(k, target) {
@@ -305,6 +351,34 @@ function bpRepayment(files, target) {
     `<ul>${list.map((v) => baris(v.nama, v.n ? (v.paid / v.n) * 100 : 0, target, status(!v.gap, v.gap ? `Kurang ${v.gap} loan` : "Target tercapai"),
       `${v.paid} dari ${v.n} loan bayar. Restruktur dikeluarkan: ${v.restru}`)).join("")}</ul>`;
 }
+
+// Current dicocokkan dengan Ops Report lewat customer number
+function currentVsOps(s, target) {
+  const cur = s.data?.current, ops = s.data?.opsReport;
+  if (!cur) return "<p>Belum ada file current.</p>";
+  if (cur.custKolom) return `<p class="short">Kolom customer number tidak ada di file current. Kolom di file: ${esc(cur.custKolom.join(", "))}</p>`;
+  if (!cur.cust) return "<p>Kirim ulang file current lewat WhatsApp.</p>";
+  if (!ops) return "<p>Belum ada Ops Report. Kirim filenya lewat WhatsApp.</p>";
+  const m = new Map();
+  let paid = 0, tidakAda = 0;
+  for (const [no, nama] of cur.cust) {
+    const st = Object.hasOwn(ops.ops, no) ? ops.ops[no] : null;
+    const o = m.get(kunci(nama)) || { nama, n: 0, paid: 0, tidakAda: 0 };
+    o.n++;
+    if (st) { o.paid++; paid++; }
+    if (st === null) { o.tidakAda++; tidakAda++; }
+    m.set(kunci(nama), o);
+  }
+  const n = cur.cust.length, gap = kurang(n, target, paid);
+  const list = [...m.values()].map((v) => ({ ...v, gap: kurang(v.n, target, v.paid) })).sort((a, b) => b.gap - a.gap);
+  const perBpnya = `<ul>${list.map((v) => baris(v.nama, (v.paid / v.n) * 100, target, status(!v.gap, v.gap ? `Kurang ${v.gap} loan` : "Target tercapai"),
+    `${v.paid} paid, ${v.n - v.paid - v.tidakAda} belum paid, ${v.tidakAda} tidak ada di Ops Report`)).join("")}</ul>`;
+  return isiKartu(n ? (paid / n) * 100 : 0, !gap, gap ? `Kurang ${gap} loan` : "Target tercapai",
+    `${paid} paid, ${n - paid - tidakAda} belum paid, dari ${n} loan`,
+    `${tidakAda} loan tidak ada di Ops Report (belum dihitung paid).<br>Current diperbarui ${waktu(cur)}<br>Ops Report diperbarui ${waktu(ops)}`,
+    target, dropdown("CurrentOps", perBpnya));
+}
+const waktu = (d) => new Date(d.at).toLocaleString("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 const hariTgl = (tgl, opsi) => new Date(tgl + "T12:00:00+07:00").toLocaleDateString("id-ID", { timeZone: "Asia/Jakarta", ...opsi });
 
@@ -360,6 +434,7 @@ function simulasi(s) {
   }
   let html = `<section class="dua">${isian("sHari", `Sisa hari kerja (Senin-Jumat: ${sisaHariKerja()})`)}${isian("sTarget", "Forecast persen disb (%)")}</section>`;
   sim.hari = sisaHariKerja();
+  let repay = `<section class="dua">${isian("sHariR", `Sisa hari kerja (Senin-Jumat: ${sisaHariKerja()})`)}</section>`;
   if (k && target) html += `<section><h2>Forecast disbursement</h2><div id="oDisb"></div><div id="oKejar"></div><div id="oBp"></div>${sim.bp.map((v, i) => isian("sd" + i, `${esc(v.nama)}, tambahan (juta Rp)`)).join("")}</section>`;
   else html += "<section><h2>Forecast disbursement</h2><p>Perlu file KP Daily dan target disb.</p></section>";
   for (const def of GROUPS) {
@@ -373,9 +448,9 @@ function simulasi(s) {
     }
     const i = sim.bucket.length, bp = [...m.values()];
     sim.bucket.push({ n: g.n, paid: g.paid, target: g.target, sisa: bp.map((v) => v.n - v.paid) });
-    html += `<section><h2>Forecast ${g.name}</h2><div id="oR${i}"></div>${bp.map((v, j) => isian(`sr${i}_${j}`, `${esc(v.nama)}, tambahan loan bayar (belum ${v.n - v.paid})`)).join("")}</section>`;
+    repay += `<section><h2>Forecast ${g.name}</h2><div id="oR${i}"></div>${bp.map((v, j) => isian(`sr${i}_${j}`, `${esc(v.nama)}, tambahan loan bayar (belum ${v.n - v.paid})`)).join("")}</section>`;
   }
-  return { sim, html };
+  return { sim, disb: html, repay };
 }
 
 const CLIENT = `
@@ -541,10 +616,11 @@ function hitung() {
     const lagi = Math.max(0, S.target * persenKejar / 100 - total);
     $("oKejar").innerHTML = !persenKejar ? "" : '<div class="gap ' + (lagi ? "" : "ok") + '">' + (lagi ? "Untuk " + pct(persenKejar) + " butuh " + rp(lagi) + " lagi" + (hari ? "<br>" + rp(lagi / hari) + " per hari, " + hari + " hari" : "<br>Sisa hari kerja 0") : pct(persenKejar) + " sudah tercapai") + "</div>";
   }
+  const hariR = $("sHariR").value === "" ? S.hari : nilai("sHariR");
   S.bucket.forEach((g, i) => {
     const paid = g.paid + g.sisa.reduce((a, sisa, j) => a + Math.min(sisa, Math.floor(nilai("sr" + i + "_" + j))), 0);
     const gap = Math.max(0, Math.ceil(g.n * g.target / 100 - 1e-9) - paid);
-    $("oR" + i).innerHTML = '<div class="pct">' + pct(g.n ? paid / g.n * 100 : 0) + "</div><p>" + paid + " dari " + g.n + " loan, target " + pct(g.target) + '</p><div class="gap ' + (gap ? "" : "ok") + '">' + (gap ? "Kurang " + gap + " loan" + (hari ? "<br>Perlu " + Math.ceil(gap / hari) + " loan per hari" : "") : "Target tercapai") + "</div>";
+    $("oR" + i).innerHTML = '<div class="pct">' + pct(g.n ? paid / g.n * 100 : 0) + "</div><p>" + paid + " dari " + g.n + " loan, target " + pct(g.target) + '</p><div class="gap ' + (gap ? "" : "ok") + '">' + (gap ? "Kurang " + gap + " loan" + (hariR ? "<br>Perlu " + Math.ceil(gap / hariR) + " loan per hari" : "") : "Target tercapai") + "</div>";
   });
 }
 saring();
@@ -564,7 +640,7 @@ tombolTema.onclick = () => {
 labelTema();
 const tabs = [...document.querySelectorAll("nav button")];
 function buka(id) {
-  if (id !== "repayment" && id !== "simulasi") id = "disb";
+  if (!["repayment", "fdisb", "frepay"].includes(id)) id = "disb";
   tabs.forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === id));
   document.querySelectorAll("main > div").forEach((d) => (d.hidden = d.id !== "tab-" + id));
   history.replaceState(null, "", location.pathname + location.search + "#" + id);
@@ -572,6 +648,15 @@ function buka(id) {
 tabs.forEach((b) => (b.onclick = () => { buka(b.dataset.tab); if (b.dataset.tab === "disb" && D.trend.list.length) grafik(baca("skala") || "Harian"); }));
 buka(location.hash.slice(1));
 if (D.trend.list.length) grafik(baca("skala") || "Harian");
+// pilihan versi kartu Current diingat saat refresh otomatis
+function versi(v) {
+  if (v !== "ops") v = "data";
+  document.querySelectorAll("[data-cur]").forEach((b) => b.setAttribute("aria-selected", b.dataset.cur === v));
+  document.querySelectorAll("[data-versi]").forEach((d) => (d.hidden = d.dataset.versi !== v));
+  tulis("versiCurrent", v);
+}
+document.querySelectorAll("[data-cur]").forEach((b) => (b.onclick = () => versi(b.dataset.cur)));
+versi(baca("versiCurrent"));
 // dropdown yang terbuka tetap terbuka setelah refresh otomatis
 document.querySelectorAll("details[data-k]").forEach((d) => {
   try { d.open = sessionStorage.getItem(d.dataset.k) === "1"; } catch {}
@@ -604,12 +689,16 @@ export function page(key) {
   let repayment = "";
   for (const def of GROUPS) {
     const g = gabung(s, def);
-    repayment += !g
-      ? `<section><h2>${def[0]}</h2><p>Belum ada file. Target ${persen(def[1])}.</p></section>`
-      : card(g.name, g.pct, !g.gap, hasil(g),
+    const isi = !g
+      ? `<p>Belum ada file. Target ${persen(def[1])}.</p>`
+      : isiKartu(g.pct, !g.gap, hasil(g),
         `${g.paid} dari ${g.n} loan bayar`,
+        g.catatan.map((c) => esc(c) + "<br>").join("") +
         `Restruktur dikeluarkan: ${g.restru}${kurangFile(g).replace("\n", "<br>")}<br>` +
-        [...new Set(g.files.map((d) => `${esc(d.periode)}, diperbarui ${at(d)}`))].join("<br>"), g.target, dropdown(g.name, bpRepayment(g.files, g.target)));
+        [...new Set(g.files.map((d) => `${d.periode ? esc(d.periode) + ", " : ""}diperbarui ${at(d)}`))].join("<br>"), g.target, dropdown(g.name, bpRepayment(g.files, g.target)));
+    repayment += def[0] !== "Current"
+      ? `<section><h2>${def[0]}</h2>${isi}</section>`
+      : `<section><h2>Current</h2><div class="skala dwi"><button type="button" data-cur="data">Current</button><button type="button" data-cur="ops">Current vs Ops Report</button></div><div data-versi="data">${isi}</div><div data-versi="ops" hidden>${currentVsOps(s, def[1])}</div></section>`;
   }
-  return `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${TITLE}</title><script>${TEMA_AWAL}</script><link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;600;700&display=swap" rel="stylesheet"><style>${CSS}</style><div class="wrap"><header><div class="atas"><h1>${TITLE}</h1><button type="button" id="tema"></button></div><p class="mute">Growth &amp; Quality</p><p><strong>${sekarang}</strong></p><nav><button type="button" data-tab="disb">Disbursement</button><button type="button" data-tab="repayment">Repayment</button><button type="button" data-tab="simulasi">Forecast</button></nav></header><main><div id="tab-disb">${disb}${k ? kartuJenis(k) : ""}${tr.html}</div><div id="tab-repayment" hidden>${repayment}${mitra.html}</div><div id="tab-simulasi" hidden>${sim.html}</div></main></div><script>const D=${data};${CLIENT}${SCRIPT}</script></html>`;
+  return `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${TITLE}</title><script>${TEMA_AWAL}</script><link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;600;700&display=swap" rel="stylesheet"><style>${CSS}</style><div class="wrap"><header><div class="atas"><h1>${TITLE}</h1><button type="button" id="tema"></button></div><p class="mute">Growth &amp; Quality</p><p><strong>${sekarang}</strong></p><nav><button type="button" data-tab="disb">Disbursement</button><button type="button" data-tab="repayment">Repayment</button><button type="button" data-tab="fdisb">Forecast Disbursement</button><button type="button" data-tab="frepay">Forecast Repayment</button></nav></header><main><div id="tab-disb">${disb}${k ? kartuJenis(k) : ""}${tr.html}</div><div id="tab-repayment" hidden>${repayment}${mitra.html}</div><div id="tab-fdisb" hidden>${sim.disb}</div><div id="tab-frepay" hidden>${sim.repay}</div></main></div><script>const D=${data};${CLIENT}${SCRIPT}</script></html>`;
 }
