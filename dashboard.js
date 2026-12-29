@@ -39,13 +39,14 @@ const kolomApproveUk = (head) => {
   const i = head.findIndex((h) => /approv\w*uk|uk\w*approv/.test(h) && /tgl|tanggal|date|waktu|_at$/.test(h));
   return i >= 0 ? i : head.indexOf("approve_uk");
 };
-// Kolom penanda New / Subsequent, mis. loan_type, tipe_mitra, loan_cycle, loan_ke
-const kolomJenis = (head) => head.findIndex((h) => /^(loan|mitra|borrower|customer)_?(type|tipe|category|kategori|cycle|sequence|ke)$|^(tipe|jenis)_(loan|mitra|pinjaman|nasabah)$|new_?(or_?|vs_?)?(sub|repeat)|^(cycle|siklus|loan_cycle_number)$/.test(h));
+// Penanda New / Subsequent di file KP Daily
+const kolomJenis = (head) => head.indexOf("kategori_cycle");
 const jenisLoan = (v) => {
   const t = String(v ?? "").trim().toLowerCase();
   if (/sub|repeat|lanjut|lama/.test(t)) return "sub";
   if (/new|baru/.test(t)) return "baru";
-  if (/^\d+(\.0+)?$/.test(t) && +t > 0) return +t === 1 ? "baru" : "sub";
+  const angka = t.match(/^(?:(?:cycle|siklus)\D*)?(\d+)(?:\.0+)?$/);
+  if (angka && +angka[1] > 0) return +angka[1] === 1 ? "baru" : "sub";
   return "lain";
 };
 const cari = (head, daftar) => daftar.map((n) => head.indexOf(n)).find((i) => i >= 0) ?? -1;
@@ -91,16 +92,19 @@ export function summarize(type, { header, rows }) {
       uk = [...m].map(([tgl, list]) => ({ tgl, ...hitung(list) }));
     }
     const j = kolomJenis(head), bpi = head.indexOf("bp");
+    const asing = new Set();
     const rekap = (list) => {
       const h = { baru: { n: 0, rp: 0 }, sub: { n: 0, rp: 0 }, lain: { n: 0, rp: 0 } };
       for (const r of list) {
         if (!["sudah cair", "menunggu pencairan"].includes(String(r[s]).trim().toLowerCase())) continue;
-        const o = h[jenisLoan(r[j])];
+        const x = jenisLoan(r[j]);
+        if (x === "lain") asing.add(rapi(r[j]) || "(kosong)");
+        const o = h[x];
         o.n++; o.rp += num(r[p]);
       }
       return h;
     };
-    const jenis = j < 0 ? { kolom: head } : { total: rekap(rows), bp: perBp(rows, bpi, rekap) };
+    const jenis = j < 0 ? { kolom: head } : { total: rekap(rows), bp: perBp(rows, bpi, rekap), asing: [...asing].slice(0, 8) };
     return { ...hitung(rows), jenis, uk, kolom: uk ? undefined : head, bp: perBp(rows, head.indexOf("bp"), hitung) };
   }
   if (!groupOf(type)) return null;
@@ -217,6 +221,7 @@ details.m{margin-top:0;padding:10px 0;border-top:1px solid var(--soft)}details.m
 .filter{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}label{display:grid;gap:4px;font-size:12px;color:var(--mute);min-width:0}
 input,select{width:100%;min-width:0;padding:9px;border-radius:10px;border:1px solid var(--soft);background:var(--card);color:var(--ink);font:16px system-ui,sans-serif}
 .isi{margin-top:10px}.full{grid-column:1/-1}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.duo>div{background:var(--soft);border-radius:10px;padding:10px;overflow-wrap:anywhere}.duo b{display:block;font-size:16px}
 #tab-simulasi .dua{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}.dua .isi{margin:0}
 .aksi,#daftarTgl{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.aksi button,#daftarTgl button{border:1px solid var(--soft);border-radius:8px;padding:6px 10px;background:none;color:var(--ink);cursor:pointer}#daftarTgl button[aria-pressed=true]{background:var(--teal);color:#fff}
 @media(min-width:900px){
@@ -262,13 +267,15 @@ function bpDisb(k, target) {
 }
 
 function kartuJenis(k) {
-  const judul = "<h2>New dan Subsequent</h2>";
+  const judul = "<h2>New dan Subsequent Loan</h2>";
   const j = k.jenis;
   if (!j) return `<section>${judul}<p>Kirim ulang file KP Daily lewat WhatsApp.</p></section>`;
-  if (j.kolom) return `<section>${judul}<p class="short">Kolom New/Subsequent tidak dikenali. Kolom di file: ${esc(j.kolom.join(", "))}</p></section>`;
-  const nama = [["baru", "New"], ["sub", "Subsequent"], ["lain", "Tidak dikenali"]];
-  const isi = (h) => nama.filter(([x]) => x !== "lain" || h.lain.n).map(([x, label]) => `${label}: <strong>${h[x].n}</strong> loan, ${rp(h[x].rp)}`).join("<br>");
-  return `<section>${judul}<p>${isi(j.total)}</p>${j.bp ? `<ul>${j.bp.map((v) => `<li><div><strong>${esc(v.nama)}</strong></div><div>${isi(v)}</div></li>`).join("")}</ul>` : ""}<small>Hanya yang sudah cair dan menunggu pencairan.</small></section>`;
+  if (j.kolom) return `<section>${judul}<p class="short">Kolom kategori_cycle tidak ada. Kolom di file: ${esc(j.kolom.join(", "))}</p></section>`;
+  const nama = [["baru", "New"], ["sub", "Subsequent"]];
+  const kotak = nama.map(([x, label]) => `<div><small>${label}</small><b>${j.total[x].n} loan</b><small>${rp(j.total[x].rp)}</small></div>`).join("");
+  const perBpnya = !j.bp ? "" : dropdown("jenis", `<ul>${j.bp.map((v) => `<li><div><strong>${esc(v.nama)}</strong></div><div>${nama.map(([x, label]) => `${label}: <strong>${v[x].n}</strong> loan, ${rp(v[x].rp)}`).join("<br>")}</div></li>`).join("")}</ul>`);
+  const asing = j.total.lain.n ? `<p class="short">${j.total.lain.n} loan (${rp(j.total.lain.rp)}) belum masuk kelompok. Isi kategori_cycle: ${esc((j.asing || []).join(", "))}</p>` : "";
+  return `<section>${judul}<div class="duo">${kotak}</div>${asing}<small>Hanya yang sudah cair dan menunggu pencairan.</small>${perBpnya}</section>`;
 }
 
 function bpRepayment(files, target) {
