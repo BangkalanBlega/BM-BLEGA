@@ -29,6 +29,29 @@ function perBp(rows, i, hitung) {
   return [...m.values()].map((g) => ({ nama: g.nama, ...hitung(g.rows) }));
 }
 
+// Nama kolom yang mungkin dipakai di file. Tambahkan di sini kalau nama kolom Anda beda.
+const KOLOM_MITRA = ["borrower_name", "client_name", "customer_name", "nama_mitra", "mitra_name", "nama_borrower", "nama_nasabah", "borrower_fullname", "mitra", "nama"];
+const KOLOM_KURANG = ["kurang_bayar", "overdue_amount", "total_overdue", "amount_overdue", "amount_due"];
+const KOLOM_TGL = ["tanggal_cair", "tgl_cair", "disbursement_date", "disbursed_date", "disb_date", "tanggal_pencairan", "tgl_pencairan"];
+const cari = (head, daftar) => daftar.map((n) => head.indexOf(n)).find((i) => i >= 0) ?? -1;
+const iso = (d) => d.toISOString().slice(0, 10);
+const hariIni = () => iso(new Date(Date.now() + 7 * 3600e3)); // WIB
+// Terima yyyy-mm-dd, dd/mm/yyyy, angka Excel, atau "29 Dec 2026"
+function tanggal(v) {
+  const t = rapi(v);
+  let m;
+  if (!t) return "";
+  if ((m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+  if ((m = t.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})/))) {
+    let [, d, b] = m;
+    if (+b > 12) [d, b] = [b, d];
+    return `${m[3]}-${b.padStart(2, "0")}-${d.padStart(2, "0")}`;
+  }
+  if (/^\d{5}(\.\d+)?$/.test(t)) return iso(new Date((Number(t) - 25569) * 86400e3));
+  const d = new Date(t + " UTC");
+  return isNaN(d) ? "" : iso(d);
+}
+
 export function summarize(type, { header, rows }) {
   const head = header.map(norm);
   const col = (n) => { const i = head.indexOf(n); if (i < 0) throw new Error("Kolom tidak ada: " + n); return i; };
@@ -39,7 +62,18 @@ export function summarize(type, { header, rows }) {
       return { n: r.length, rp: r.reduce((a, x) => a + num(x[p]), 0) };
     };
     const hitung = (list) => ({ cair: by(list, "sudah cair"), tunggu: by(list, "menunggu pencairan"), gagal: by(list, "gagal dicairkan") });
-    return { ...hitung(rows), bp: perBp(rows, head.indexOf("bp"), hitung) };
+    const d = cari(head, KOLOM_TGL);
+    let harian = null;
+    if (d >= 0) {
+      const m = new Map();
+      for (const r of rows) {
+        const tgl = tanggal(r[d]);
+        if (!m.has(tgl)) m.set(tgl, []);
+        m.get(tgl).push(r);
+      }
+      harian = [...m].map(([tgl, list]) => ({ tgl, ...hitung(list) }));
+    }
+    return { ...hitung(rows), harian, bp: perBp(rows, head.indexOf("bp"), hitung) };
   }
   if (!groupOf(type)) return null;
   const p = col("payment_min_1x"), x = col("is_loan_restructured");
@@ -48,7 +82,11 @@ export function summarize(type, { header, rows }) {
     const aktif = list.filter((r) => !yes(r[x])); // loan restruktur dibuang
     return { n: aktif.length, paid: aktif.filter((r) => yes(r[p])).length, restru: list.length - aktif.length };
   };
-  return { ...hitung(rows), bp: perBp(rows, head.indexOf("agent_fullname"), hitung) };
+  const nm = cari(head, KOLOM_MITRA), ag = head.indexOf("agent_fullname"), kb = cari(head, KOLOM_KURANG);
+  const mitra = nm < 0 ? null : rows.filter((r) => !yes(r[x])).map((r) => [
+    rapi(r[nm]) || "Tanpa nama", (ag >= 0 && rapi(r[ag])) || "Tanpa nama", yes(r[p]) ? 1 : 0, kb < 0 ? 0 : num(r[kb]),
+  ]);
+  return { ...hitung(rows), mitra, kolom: nm < 0 ? head : undefined, bp: perBp(rows, ag, hitung) };
 }
 function gabung(s, [name, target, types]) {
   const ada = types.filter((t) => s.data?.[t]);
@@ -73,6 +111,12 @@ export function record(type, data) {
   const i = data.header.map(norm).indexOf(type === "kpDaily" ? "month" : "week_progress");
   const s = load();
   (s.data ??= {})[type] = { ...r, periode: i < 0 ? "" : String(data.rows[0][i]), at: Date.now() };
+  if (type === "kpDaily") {
+    // catatan per hari, dipakai kalau file tidak punya kolom tanggal cair
+    const periode = s.data[type].periode;
+    if (s.riwayatPeriode !== periode) { s.riwayat = {}; s.riwayatPeriode = periode; }
+    (s.riwayat ??= {})[hariIni()] = { cair: r.cair, tunggu: r.tunggu };
+  }
   save(s);
   if (type !== "kpDaily") {
     const g = gabung(s, groupOf(type));
@@ -111,8 +155,8 @@ body{background:var(--bg);color:var(--ink);font:14px/1.45 "Inter Tight",system-u
 header,section,.tiles>div{background:var(--card);border-radius:16px;padding:16px;min-width:0}
 h1{font-size:21px;line-height:1.2}h2{font-size:16px}
 small,.mute{display:block;color:var(--mute);font-size:12px}
-nav{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:14px}
-nav button{border:0;border-radius:10px;padding:10px;background:var(--soft);color:var(--ink);font:600 14px "Inter Tight",system-ui,sans-serif;cursor:pointer}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:14px}
+nav button{border:0;border-radius:10px;padding:10px 4px;background:var(--soft);color:var(--ink);font:600 14px "Inter Tight",system-ui,sans-serif;cursor:pointer}
 nav button[aria-selected=true]{background:var(--teal);color:#fff}
 .pct{font-size:52px;font-weight:700;line-height:1.05;letter-spacing:-.02em;margin:2px 0}
 .gap{background:var(--badbg);color:var(--bad);border-radius:10px;padding:10px 12px;font-weight:700;font-size:17px;margin:12px 0 8px}
@@ -127,10 +171,14 @@ ul{list-style:none;padding:0}li{padding:12px 0;border-bottom:1px solid var(--sof
 li>div:first-child{display:flex;justify-content:space-between;align-items:baseline;gap:8px}li>div:first-child>b{font-size:22px}
 li .bar{height:8px;margin:6px 0}em{font-style:normal;font-weight:600}.short{color:var(--bad)}.ok{color:var(--ok)}
 p{margin:6px 0}
+.trend{display:flex;height:10px;margin:6px 0;background:var(--soft)}.trend i{background:var(--teal)}.trend s{background:#e0a030}
+.filter{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}label{display:grid;gap:4px;font-size:12px;color:var(--mute);min-width:0}
+input,select{width:100%;min-width:0;padding:9px;border-radius:10px;border:1px solid var(--soft);background:var(--card);color:var(--ink);font:16px system-ui,sans-serif}
+.isi{margin-top:10px}.full{grid-column:1/-1}
 @media(min-width:900px){
 body{padding:28px}.wrap{max-width:1180px;gap:16px}
-header{display:grid;grid-template-columns:1fr 340px;column-gap:24px;align-items:center;padding:20px 24px}
-header h1{font-size:26px}header nav{grid-column:2;grid-row:1/span 2;margin:0}
+header{display:grid;grid-template-columns:1fr 420px;column-gap:24px;align-items:center;padding:20px 24px}
+header h1{font-size:26px}header nav{grid-column:2;grid-row:1/span 3;margin:0}
 main>div:not([hidden]),.tiles{gap:16px}section{padding:24px}
 #tab-repayment:not([hidden]){grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
 .tiles>div{padding:18px 20px}.tiles b{font-size:20px}
@@ -185,10 +233,126 @@ function bpRepayment(files, target) {
       `${v.paid} dari ${v.n} loan bayar. Restruktur dikeluarkan: ${v.restru}`)).join("")}</ul>`;
 }
 
+const hariTgl = (tgl, opsi) => new Date(tgl + "T12:00:00+07:00").toLocaleDateString("id-ID", { timeZone: "Asia/Jakarta", ...opsi });
+
+function trend(k, riwayat = {}) {
+  let list, catatan;
+  if (k.harian) {
+    list = [...k.harian].sort((a, b) => a.tgl.localeCompare(b.tgl));
+    catatan = "Berdasarkan kolom tanggal di file KP Daily.";
+  } else {
+    const hari = Object.keys(riwayat).sort();
+    const beda = (a, b) => ({ n: a.n - (b?.n || 0), rp: a.rp - (b?.rp || 0) });
+    list = hari.map((tgl, i) => {
+      const lalu = riwayat[hari[i - 1]];
+      return { tgl, awal: !lalu, cair: beda(riwayat[tgl].cair, lalu?.cair), tunggu: riwayat[tgl].tunggu };
+    });
+    catatan = "File tidak punya kolom tanggal cair, jadi dihitung dari selisih tiap kiriman. Cair = tambahan sejak kiriman sebelumnya, menunggu cair = posisi saat itu. Baris pertama adalah total awal.";
+  }
+  if (!list.length) return '<section><h2>Trend per hari</h2><p>Belum ada data. Kirim ulang file KP Daily.</p></section>';
+  const max = Math.max(1, ...list.map((v) => Math.max(0, v.cair.rp) + v.tunggu.rp));
+  const rata = list.filter((v) => v.tgl && !v.awal);
+  const avg = rata.length ? rata.reduce((a, v) => a + v.cair.rp, 0) / rata.length : null;
+  return `<section><h2>Trend pencairan per hari</h2>${avg === null ? "" : `<p>Rata-rata cair <strong>${rp(avg)}</strong> per hari</p>`}<ul>${list.map((v) =>
+    `<li><div><strong>${v.tgl ? hariTgl(v.tgl, { weekday: "short", day: "numeric", month: "short" }) : "Tanpa tanggal"}${v.awal ? " (total awal)" : ""}</strong></div><div class="trend"><i style="width:${(Math.max(0, v.cair.rp) / max) * 100}%"></i><s style="width:${(v.tunggu.rp / max) * 100}%"></s></div><small>Sudah cair ${rp(v.cair.rp)} (${v.cair.n})<br>Menunggu cair ${rp(v.tunggu.rp)} (${v.tunggu.n})</small></li>`).join("")}</ul><small>${catatan}</small></section>`;
+}
+
+const pilih = (id, label, opsi) => `<label>${label}<select id="${id}"><option value="">Semua</option>${opsi.map((o) => `<option value="${esc(o)}">${esc(o)}</option>`).join("")}</select></label>`;
+
+function daftarMitra(s) {
+  const list = [], belum = [], kolom = new Set();
+  for (const [bucket, , types] of GROUPS) {
+    for (const t of types) {
+      const d = s.data?.[t];
+      if (!d) continue;
+      if (!d.mitra) { belum.push(label[t] ? "DPD " + label[t] : bucket); (d.kolom || []).forEach((c) => kolom.add(c)); continue; }
+      for (const m of d.mitra) list.push([bucket, ...m]);
+    }
+  }
+  const info = !belum.length ? "" : `<p class="short">Daftar mitra ${belum.join(", ")} belum ada. ${kolom.size ? "Kolom nama mitra tidak dikenali. Kolom di file: " + esc([...kolom].join(", ")) : "Kirim ulang filenya lewat WhatsApp."}</p>`;
+  const bps = [...new Set(list.map((m) => m[2]))].sort();
+  return { list, html: `<section class="full"><h2>Daftar mitra</h2>${info}<div class="filter">${pilih("fBucket", "Bucket", GROUPS.map((g) => g[0]))}${pilih("fBp", "BP", bps)}${pilih("fStatus", "Status", ["Belum bayar", "Sudah bayar"])}<label>Cari nama<input id="fCari" type="search"></label></div><p id="jumlah" class="mute"></p><ul id="mitra"></ul></section>` };
+}
+
+function sisaHariKerja() {
+  const d = new Date(hariIni() + "T00:00:00Z"), bulan = d.getUTCMonth();
+  let n = 0;
+  for (d.setUTCDate(d.getUTCDate() + 1); d.getUTCMonth() === bulan; d.setUTCDate(d.getUTCDate() + 1)) if (d.getUTCDay() % 6) n++;
+  return n;
+}
+const isian = (id, teks) => `<label class="isi"><span>${teks}</span><input id="${id}" type="number" min="0" inputmode="decimal" placeholder="0"></label>`;
+
+function simulasi(s) {
+  const k = s.data?.kpDaily, target = s.targetDisb || 0;
+  const sim = { target, total: k ? capaiDisb(k).rp : 0, bp: [], bucket: [] };
+  if (k) {
+    const data = new Map((k.bp || []).map((v) => [kunci(v.nama), v]));
+    sim.bp = BP_DISB.map((nama) => ({ nama, rp: data.has(kunci(nama)) ? capaiDisb(data.get(kunci(nama))).rp : 0 }));
+  }
+  let html = `<section><h2>Sisa hari kerja</h2>${isian("sHari", `Senin-Jumat sisa bulan ini: ${sisaHariKerja()}`)}</section>`;
+  sim.hari = sisaHariKerja();
+  if (k && target) html += `<section><h2>Simulasi disbursement</h2><div id="oDisb"></div>${sim.bp.map((v, i) => isian("sd" + i, `${esc(v.nama)}, tambahan (juta Rp)`)).join("")}</section>`;
+  else html += "<section><h2>Simulasi disbursement</h2><p>Perlu file KP Daily dan target disb.</p></section>";
+  for (const def of GROUPS) {
+    const g = gabung(s, def);
+    if (!g) continue;
+    const m = new Map();
+    for (const f of g.files) for (const v of f.bp || []) {
+      const o = m.get(kunci(v.nama)) || { nama: v.nama, n: 0, paid: 0 };
+      o.n += v.n; o.paid += v.paid;
+      m.set(kunci(v.nama), o);
+    }
+    const i = sim.bucket.length, bp = [...m.values()];
+    sim.bucket.push({ n: g.n, paid: g.paid, target: g.target, sisa: bp.map((v) => v.n - v.paid) });
+    html += `<section><h2>Simulasi ${g.name}</h2><div id="oR${i}"></div>${bp.map((v, j) => isian(`sr${i}_${j}`, `${esc(v.nama)}, tambahan loan bayar (belum ${v.n - v.paid})`)).join("")}</section>`;
+  }
+  return { sim, html };
+}
+
+const CLIENT = `
+const $ = (id) => document.getElementById(id);
+const rp = (n) => "Rp " + Math.round(n).toLocaleString("id-ID");
+const pct = (v) => v.toLocaleString("id-ID", { maximumFractionDigits: 2 }) + "%";
+const aman = (t) => String(t).replace(/[&<>"]/g, (c) => "&#" + c.charCodeAt(0) + ";");
+// isian dan filter disimpan supaya tidak hilang saat refresh otomatis
+document.querySelectorAll("main input, main select").forEach((el) => {
+  try { el.value = sessionStorage.getItem(el.id) || ""; } catch {}
+  el.addEventListener("input", () => {
+    try { sessionStorage.setItem(el.id, el.value); } catch {}
+    el.id[0] === "f" ? saring() : hitung();
+  });
+});
+function saring() {
+  const b = $("fBucket").value, a = $("fBp").value, st = $("fStatus").value, q = $("fCari").value.toLowerCase();
+  const r = D.mitra.filter((m) => (!b || m[0] === b) && (!a || m[2] === a) && (!st || (st === "Sudah bayar") === !!m[3]) && m[1].toLowerCase().includes(q))
+    .sort((x, y) => x[3] - y[3] || y[4] - x[4] || x[1].localeCompare(y[1]));
+  const sudah = r.filter((m) => m[3]).length;
+  $("jumlah").textContent = r.length + " loan: " + sudah + " sudah bayar, " + (r.length - sudah) + " belum";
+  $("mitra").innerHTML = r.map((m) => '<li><div><strong>' + aman(m[1]) + '</strong><em class="' + (m[3] ? "ok" : "short") + '">' + (m[3] ? "Sudah" : "Belum") + '</em></div><small>' + aman(m[0]) + " - " + aman(m[2]) + (!m[3] && m[4] ? " - kurang " + rp(m[4]) : "") + "</small></li>").join("");
+}
+const nilai = (id) => Math.max(0, Number($(id)?.value) || 0);
+function hitung() {
+  const S = D.sim, hari = $("sHari").value === "" ? S.hari : nilai("sHari");
+  if ($("oDisb")) {
+    const add = S.bp.map((v, i) => nilai("sd" + i) * 1e6);
+    const total = S.total + add.reduce((a, b) => a + b, 0), gap = Math.max(0, S.target - total);
+    $("oDisb").innerHTML = '<div class="pct">' + pct(total / S.target * 100) + "</div><p>" + rp(total) + " dari " + rp(S.target) + '</p><div class="gap ' + (gap ? "" : "ok") + '">' + (gap ? "Kurang " + rp(gap) + (hari ? "<br>Perlu " + rp(gap / hari) + " per hari" : "") : "Target tercapai") + "</div>" +
+      S.bp.map((v, i) => "<small>" + aman(v.nama) + ": " + pct((v.rp + add[i]) / (S.target / S.bp.length) * 100) + "</small>").join("");
+  }
+  S.bucket.forEach((g, i) => {
+    const paid = g.paid + g.sisa.reduce((a, sisa, j) => a + Math.min(sisa, Math.floor(nilai("sr" + i + "_" + j))), 0);
+    const gap = Math.max(0, Math.ceil(g.n * g.target / 100 - 1e-9) - paid);
+    $("oR" + i).innerHTML = '<div class="pct">' + pct(g.n ? paid / g.n * 100 : 0) + "</div><p>" + paid + " dari " + g.n + " loan, target " + pct(g.target) + '</p><div class="gap ' + (gap ? "" : "ok") + '">' + (gap ? "Kurang " + gap + " loan" + (hari ? "<br>Perlu " + Math.ceil(gap / hari) + " loan per hari" : "") : "Target tercapai") + "</div>";
+  });
+}
+saring();
+hitung();
+`;
+
 const SCRIPT = `
 const tabs = [...document.querySelectorAll("nav button")];
 function buka(id) {
-  if (id !== "repayment") id = "disb";
+  if (id !== "repayment" && id !== "simulasi") id = "disb";
   tabs.forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === id));
   document.querySelectorAll("main > div").forEach((d) => (d.hidden = d.id !== "tab-" + id));
   history.replaceState(null, "", location.pathname + location.search + "#" + id);
@@ -200,7 +364,9 @@ document.querySelectorAll("details").forEach((d) => {
   try { d.open = sessionStorage.getItem(d.dataset.k) === "1"; } catch {}
   d.ontoggle = () => { try { sessionStorage.setItem(d.dataset.k, d.open ? "1" : "0"); } catch {} };
 });
-setTimeout(() => location.reload(), 60000);
+setInterval(() => {
+  if (!["INPUT", "SELECT"].includes(document.activeElement?.tagName)) location.reload();
+}, 60000);
 `;
 export function page(key) {
   const s = load();
@@ -218,6 +384,10 @@ export function page(key) {
       dropdown("disb", bpDisb(k, t))) +
       `<div class="tiles">${[["Cair", k.cair], ["Menunggu cair", k.tunggu], ["Gagal", k.gagal]]
         .map(([nama, v]) => `<div><small>${nama}</small><b>${rp(v.rp)}</b><small>${v.n} pinjaman</small></div>`).join("")}</div>`;
+  const harian = k ? trend(k, s.riwayat) : "";
+  const mitra = daftarMitra(s), sim = simulasi(s);
+  const data = JSON.stringify({ mitra: mitra.list, sim: sim.sim }).replace(/</g, "\\u003c");
+  const sekarang = hariTgl(hariIni(), { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   let repayment = "";
   for (const def of GROUPS) {
     const g = gabung(s, def);
@@ -228,5 +398,5 @@ export function page(key) {
         `Restruktur dikeluarkan: ${g.restru}${kurangFile(g).replace("\n", "<br>")}<br>` +
         [...new Set(g.files.map((d) => `${esc(d.periode)}, diperbarui ${at(d)}`))].join("<br>"), g.target, dropdown(g.name, bpRepayment(g.files, g.target)));
   }
-  return `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${TITLE}</title><link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;600;700&display=swap" rel="stylesheet"><style>${CSS}</style><div class="wrap"><header><h1>${TITLE}</h1><p class="mute">Growth &amp; Quality</p><nav><button type="button" data-tab="disb">Disbursement</button><button type="button" data-tab="repayment">Repayment</button></nav></header><main><div id="tab-disb">${disb}</div><div id="tab-repayment" hidden>${repayment}</div></main></div><script>${SCRIPT}</script></html>`;
+  return `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${TITLE}</title><link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;600;700&display=swap" rel="stylesheet"><style>${CSS}</style><div class="wrap"><header><h1>${TITLE}</h1><p class="mute">Growth &amp; Quality</p><p><strong>${sekarang}</strong></p><nav><button type="button" data-tab="disb">Disbursement</button><button type="button" data-tab="repayment">Repayment</button><button type="button" data-tab="simulasi">Simulasi</button></nav></header><main><div id="tab-disb">${disb}${harian}</div><div id="tab-repayment" hidden>${repayment}${mitra.html}</div><div id="tab-simulasi" hidden>${sim.html}</div></main></div><script>const D=${data};${CLIENT}${SCRIPT}</script></html>`;
 }
