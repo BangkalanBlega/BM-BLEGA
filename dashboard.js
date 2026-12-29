@@ -89,7 +89,8 @@ export function summarize(type, { header, rows }) {
         if (!m.has(tgl)) m.set(tgl, []);
         m.get(tgl).push(r);
       }
-      uk = [...m].map(([tgl, list]) => ({ tgl, ...hitung(list) }));
+      const b = head.indexOf("bp");
+      uk = [...m].map(([tgl, list]) => ({ tgl, ...hitung(list), bp: perBp(list, b, hitung) }));
     }
     const j = kolomJenis(head), bpi = head.indexOf("bp");
     const asing = new Set();
@@ -186,9 +187,19 @@ export function command(text) {
   return `Target disb disimpan: ${rp(value)}`;
 }
 const TITLE = "Monitoring Amartha Blega";
+// Siluet jembatan Suramadu: dek, pilar pendekat, dua menara kembar dengan kabel kipas
+const SURAMADU = (() => {
+  let kabel = "", pilar = "", menara = "";
+  for (const x of [500, 700]) {
+    for (let i = 1; i <= 7; i++) kabel += `M${x} ${10 + i * 4}L${x - i * 13} 64M${x} ${10 + i * 4}L${x + i * 13} 64`;
+    menara += `M${x - 7} 86L${x - 3} 6H${x}L${x - 2} 86ZM${x + 2} 86L${x} 6H${x + 3}L${x + 7} 86ZM${x - 8} 68H${x + 8}V72H${x - 8}Z`;
+  }
+  for (let x = 20; x < 1200; x += 40) if (x < 400 || x > 800) pilar += `M${x} 67h4v19h-4z`;
+  return `<svg class="suramadu" viewBox="0 0 1200 90" preserveAspectRatio="xMidYMax slice" aria-hidden="true" fill="currentColor"><g opacity=".3"><path d="${kabel}" stroke="currentColor" stroke-width="1" fill="none"/></g><g opacity=".5"><path d="M0 63H1200V68H0Z"/><path d="${pilar}${menara}"/></g><path opacity=".16" d="M0 84q25 -5 50 0${"t50 0".repeat(23)}V90H0Z"/></svg>`;
+})();
 const CSS = `
-:root{color-scheme:light dark;--bg:#f1f2f4;--card:#fff;--ink:#10201f;--mute:#667675;--teal:#174c4a;--soft:#e3e9e8;--ok:#0f8a4b;--bad:#c4322b;--badbg:#fdeceb}
-@media(prefers-color-scheme:dark){:root{--bg:#0f1817;--card:#182322;--ink:#eef4f3;--mute:#9bafad;--teal:#2a6f6b;--soft:#2b3a39;--ok:#4fd28c;--bad:#ff8a80;--badbg:#3a2321}}
+:root{color-scheme:light;--bg:#f1f2f4;--card:#fff;--ink:#10201f;--mute:#667675;--teal:#174c4a;--soft:#e3e9e8;--ok:#0f8a4b;--bad:#c4322b;--badbg:#fdeceb}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1817;--card:#182322;--ink:#eef4f3;--mute:#9bafad;--teal:#2a6f6b;--soft:#2b3a39;--ok:#4fd28c;--bad:#ff8a80;--badbg:#3a2321}
 *{box-sizing:border-box;margin:0}
 body{background:var(--bg);color:var(--ink);font:14px/1.45 "Inter Tight",system-ui,sans-serif;font-variant-numeric:tabular-nums;padding:14px}
 .wrap{max-width:520px;margin:auto;display:grid;gap:10px}main>div:not([hidden]){display:grid;gap:10px}
@@ -213,18 +224,33 @@ li .bar{height:8px;margin:6px 0}em{font-style:normal;font-weight:600}.short{colo
 p{margin:6px 0}
 .skala{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0}
 .legenda{display:flex;gap:14px;font-size:12px;color:var(--mute)}.legenda i,.legenda s{display:inline-block;width:10px;height:10px;margin-right:4px;background:var(--teal)}.legenda s{background:#e0a030}
-#grafik{display:flex;gap:6px;overflow-x:auto;margin-top:10px;padding-bottom:4px}
-#grafik button{flex:1 0 52px;max-width:90px;border:0;border-radius:8px;padding:4px 2px;background:none;color:var(--ink);cursor:pointer}
-#grafik button[aria-pressed=true]{background:var(--soft)}#grafik small{white-space:nowrap;font-size:11px}
-#grafik span{display:flex;flex-direction:column;justify-content:flex-end;height:140px;margin:4px 10px}#grafik i{background:var(--teal)}#grafik s{background:#e0a030}
 details.m{margin-top:0;padding:10px 0;border-top:1px solid var(--soft)}details.m summary{display:flex;justify-content:space-between;gap:8px}.warn{color:#c77d0a}
 .filter{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}label{display:grid;gap:4px;font-size:12px;color:var(--mute);min-width:0}
 input,select{width:100%;min-width:0;padding:9px;border-radius:10px;border:1px solid var(--soft);background:var(--card);color:var(--ink);font:16px system-ui,sans-serif}
 .isi{margin-top:10px}.full{grid-column:1/-1}
 .duo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.duo>div{background:var(--soft);border-radius:10px;padding:10px;overflow-wrap:anywhere}.duo b{display:block;font-size:16px}
 #tab-simulasi .dua{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}.dua .isi{margin:0}
-.aksi,#daftarTgl{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.aksi button,#daftarTgl button{border:1px solid var(--soft);border-radius:8px;padding:6px 10px;background:none;color:var(--ink);cursor:pointer}#daftarTgl button[aria-pressed=true]{background:var(--teal);color:#fff}
+.aksi{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.aksi button{border:1px solid var(--soft);border-radius:8px;padding:6px 10px;background:none;color:var(--ink);cursor:pointer}
+.atas{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+#tema{flex:none;border:1px solid var(--soft);border-radius:999px;padding:6px 12px;background:none;color:var(--ink);font:600 12px "Inter Tight",system-ui,sans-serif;cursor:pointer}
+header{overflow:hidden}
+.suramadu{display:block;width:calc(100% + 32px);height:90px;margin:8px -16px -16px;color:var(--teal);pointer-events:none}
+:root[data-theme=dark] .suramadu{color:#6fbdb6}
+.kal-nav{display:flex;justify-content:space-between;align-items:center;margin:12px 0 6px}
+.kal-nav button{border:0;border-radius:8px;width:36px;height:32px;background:var(--soft);color:var(--ink);font-size:20px;cursor:pointer}.kal-nav button:disabled{opacity:.35;cursor:default}
+.kal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:8px;text-align:center;max-width:420px}
+.kal b{font-size:12px;color:var(--mute);padding:4px 0}.kal .min{color:var(--bad)}
+.kal button{border:1px solid var(--soft);border-radius:8px;min-height:36px;background:none;color:var(--ink);cursor:pointer}
+.kal button[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:#fff}
+.kal button:disabled{border-color:transparent;color:var(--mute);opacity:.45;cursor:default}
+.grafik{display:flex;gap:6px;overflow-x:auto;margin-top:6px;padding-bottom:4px}
+.grafik button{flex:1 0 52px;max-width:90px;border:0;border-radius:8px;padding:4px 2px;background:none;color:var(--ink);cursor:pointer}
+.grafik button[aria-pressed=true]{background:var(--soft)}.grafik small{white-space:nowrap;font-size:11px}
+.grafik span{display:flex;flex-direction:column;justify-content:flex-end;height:140px;margin:4px 10px}.grafik i{background:var(--teal)}.grafik s{background:#e0a030}
+.grafik.mini span{height:70px}
+.bpjudul{display:flex;justify-content:space-between;gap:8px;margin-top:14px;border-top:1px solid var(--soft);padding-top:10px}
 @media(min-width:900px){
+.suramadu{width:calc(100% + 48px);margin:8px -24px -20px;grid-column:1/-1}
 body{padding:28px}.wrap{max-width:1180px;gap:16px}
 header{display:grid;grid-template-columns:1fr 420px;column-gap:24px;align-items:center;padding:20px 24px}
 header h1{font-size:26px}header nav{grid-column:2;grid-row:1/span 3;margin:0}
@@ -302,13 +328,13 @@ function trend(k, s) {
     return { data: { list: [] }, html: `<section><h2>Trend approve UK</h2><p class="short">${info}</p></section>` };
   }
   const semua = Object.values({ ...s.arsipUK, [k.periode]: k.uk }).flat();
-  const list = semua.filter((v) => v.tgl).map((v) => ({ tgl: v.tgl, cair: v.cair, tunggu: v.tunggu }));
+  const list = semua.filter((v) => v.tgl).map((v) => ({ tgl: v.tgl, cair: v.cair, tunggu: v.tunggu, bp: v.bp }));
   const tanpa = semua.filter((v) => !v.tgl).reduce((a, v) => a + v.cair.n + v.tunggu.n, 0);
   const catatan = "Berdasarkan tanggal approve UK. Hanya yang sudah cair dan menunggu pencairan." + (tanpa ? ` ${tanpa} pinjaman tanpa tanggal tidak masuk grafik.` : "");
   list.sort((a, b) => a.tgl.localeCompare(b.tgl));
   const html = !list.length
     ? '<section><h2>Trend approve UK</h2><p>Belum ada data. Kirim ulang file KP Daily.</p></section>'
-    : `<section><h2>Trend approve UK</h2><div class="skala">${["Harian", "Mingguan", "Bulanan"].map((t) => `<button type="button" data-skala="${t}">${t}</button>`).join("")}</div><div class="legenda"><span><i></i>Sudah cair</span><span><s></s>Menunggu cair</span></div><details id="pilihTgl"><summary>Filter tanggal: <span id="infoTgl"></span></summary><div class="aksi"><button type="button" id="tglSemua">Semua</button><button type="button" id="tglKosong">Kosongkan</button></div><div id="daftarTgl"></div></details><div id="grafik"></div><p id="rincian"></p><small>${catatan}</small></section>`;
+    : `<section><h2>Trend approve UK</h2><div class="skala">${["Harian", "Mingguan", "Per BP"].map((t) => `<button type="button" data-skala="${t}">${t}</button>`).join("")}</div><div class="legenda"><span><i></i>Sudah cair</span><span><s></s>Menunggu cair</span></div><details id="pilihTgl"><summary>Filter tanggal: <span id="infoTgl"></span></summary><div class="aksi"><button type="button" id="tglSemua">Semua</button><button type="button" id="tglKosong">Kosongkan</button></div><div class="kal-nav"><button type="button" id="blnMundur" aria-label="Bulan sebelumnya">&#8249;</button><strong id="blnJudul"></strong><button type="button" id="blnMaju" aria-label="Bulan berikutnya">&#8250;</button></div><div id="kalender" class="kal"></div><small>Ketuk tanggal untuk menampilkan atau menyembunyikan. Tanggal pudar tidak punya data.</small></details><div id="grafik"></div><p id="rincian"></p><small>${catatan}</small></section>`;
   return { data: { list }, html };
 }
 
@@ -408,11 +434,32 @@ function pakaiTgl() {
   tulis("tglSembunyi", JSON.stringify([...sembunyi]));
   grafik(skalaAktif);
 }
+const tg = (t, o) => new Date(t + "T00:00:00Z").toLocaleDateString("id-ID", { timeZone: "UTC", ...o });
+let bulanAktif = baca("tglBulan");
 function filterTgl() {
-  if (!$("daftarTgl")) return;
+  if (!$("kalender")) return;
   const semua = [...new Set(D.trend.list.map((v) => v.tgl))];
-  $("daftarTgl").innerHTML = semua.map((t) => '<button type="button" data-t="' + t + '" aria-pressed="' + !sembunyi.has(t) + '">' + new Date(t + "T00:00:00Z").toLocaleDateString("id-ID", { timeZone: "UTC", day: "numeric", month: "short" }) + "</button>").join("");
-  [...$("daftarTgl").children].forEach((b) => (b.onclick = () => {
+  const bulan = [...new Set(semua.map((t) => t.slice(0, 7)))];
+  if (!bulan.includes(bulanAktif)) bulanAktif = bulan[bulan.length - 1];
+  const [th, bl] = bulanAktif.split("-").map(Number);
+  const awal = (new Date(Date.UTC(th, bl - 1, 1)).getUTCDay() + 6) % 7;
+  const jumlah = new Date(Date.UTC(th, bl, 0)).getUTCDate();
+  let isi = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"].map((h) => '<b class="' + h.toLowerCase() + '">' + h + "</b>").join("") + "<span></span>".repeat(awal);
+  for (let d = 1; d <= jumlah; d++) {
+    const t = bulanAktif + "-" + String(d).padStart(2, "0");
+    const label = tg(t, { weekday: "long", day: "numeric", month: "long" });
+    isi += '<button type="button" data-t="' + t + '" aria-label="' + label + '"' + (semua.includes(t) ? ' aria-pressed="' + !sembunyi.has(t) + '"' : " disabled") + ">" + d + "</button>";
+  }
+  $("kalender").innerHTML = isi;
+  $("blnJudul").textContent = tg(bulanAktif + "-01", { month: "long", year: "numeric" });
+  const i = bulan.indexOf(bulanAktif);
+  const pindah = (id, ke) => {
+    $(id).disabled = !bulan[ke];
+    $(id).onclick = () => { bulanAktif = bulan[ke]; tulis("tglBulan", bulanAktif); filterTgl(); };
+  };
+  pindah("blnMundur", i - 1);
+  pindah("blnMaju", i + 1);
+  $("kalender").querySelectorAll("button:not(:disabled)").forEach((b) => (b.onclick = () => {
     const t = b.dataset.t;
     sembunyi.has(t) ? sembunyi.delete(t) : sembunyi.add(t);
     pakaiTgl();
@@ -422,40 +469,73 @@ function filterTgl() {
   const n = semua.filter((t) => !sembunyi.has(t)).length;
   $("infoTgl").textContent = n === semua.length ? "semua tanggal" : n + " dari " + semua.length + " tanggal";
 }
+const jt = (n) => (n / 1e6).toLocaleString("id-ID", { maximumFractionDigits: 1 }) + "jt";
+const kosongHari = (k) => ({ k, c: 0, cn: 0, t: 0, tn: 0 });
+const tambahHari = (o, v) => { o.c += v.cair.rp; o.cn += v.cair.n; o.t += v.tunggu.rp; o.tn += v.tunggu.n; };
+const batangHari = (list, max, nama) => list.map((o, i) => '<button type="button" data-i="' + i + '"><small>' + jt(o.c + o.t) + '</small><span><s style="height:' + (o.t / max) * 100 + '%"></s><i style="height:' + (Math.max(0, o.c) / max) * 100 + '%"></i></span><small>' + nama(o) + "</small></button>").join("");
+const teksRinci = (judul, o) => "<strong>" + judul + "</strong><br>Approve UK " + rp(o.c + o.t) + " (" + (o.cn + o.tn) + " pinjaman)<br>Sudah cair " + rp(o.c) + " (" + o.cn + ")<br>Menunggu cair " + rp(o.t) + " (" + o.tn + ")";
+const tinggi = (list) => Math.max(1, ...list.map((o) => Math.max(0, o.c) + o.t));
+function pasangKlik(kotak, list, judul) {
+  const tombol = [...kotak.children];
+  tombol.forEach((b, i) => (b.onclick = () => {
+    document.querySelectorAll("#grafik button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    $("rincian").innerHTML = teksRinci(judul(list[i]), list[i]);
+  }));
+}
 function grafik(skala) {
   if (!$("grafik")) return;
+  if (!["Harian", "Mingguan", "Per BP"].includes(skala)) skala = "Harian";
   tulis("skala", skala);
   skalaAktif = skala;
   filterTgl();
-  const T = D.trend, m = new Map();
-  const tg = (t, o) => new Date(t + "T00:00:00Z").toLocaleDateString("id-ID", { timeZone: "UTC", ...o });
-  for (const v of T.list.filter((x) => !sembunyi.has(x.tgl))) {
+  document.querySelectorAll("[data-skala]").forEach((b) => b.setAttribute("aria-selected", b.dataset.skala === skala));
+  const dipilih = D.trend.list.filter((x) => !sembunyi.has(x.tgl));
+  const hari = (o) => tg(o.k, { weekday: "short", day: "numeric", month: "short" });
+  $("rincian").textContent = dipilih.length ? "" : "Belum ada tanggal yang dipilih.";
+  if (skala === "Per BP") return grafikBp(dipilih, hari);
+  const m = new Map();
+  for (const v of dipilih) {
     let k = v.tgl;
-    if (skala === "Bulanan") k = v.tgl.slice(0, 7) + "-01";
     if (skala === "Mingguan") {
       const d = new Date(v.tgl + "T00:00:00Z");
       d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
       k = d.toISOString().slice(0, 10);
     }
-    const o = m.get(k) || { k, c: 0, cn: 0, t: 0, tn: 0 };
-    o.c += v.cair.rp; o.cn += v.cair.n;
-    o.t += v.tunggu.rp; o.tn += v.tunggu.n;
-    m.set(k, o);
+    if (!m.has(k)) m.set(k, kosongHari(k));
+    tambahHari(m.get(k), v);
   }
-  const list = [...m.values()], max = Math.max(1, ...list.map((o) => Math.max(0, o.c) + o.t));
-  const nama = (o) => skala === "Bulanan" ? tg(o.k, { month: "short", year: "2-digit" }) : (skala === "Mingguan" ? "Mgg " : "") + tg(o.k, { day: "numeric", month: "short" });
-  const jt = (n) => (n / 1e6).toLocaleString("id-ID", { maximumFractionDigits: 1 }) + "jt";
-  $("grafik").innerHTML = list.map((o, i) => '<button type="button" data-i="' + i + '"><small>' + jt(o.c + o.t) + '</small><span><s style="height:' + (o.t / max) * 100 + '%"></s><i style="height:' + (Math.max(0, o.c) / max) * 100 + '%"></i></span><small>' + nama(o) + "</small></button>").join("");
-  const tampil = (i) => {
-    const o = list[i];
-    if (!o) return ($("rincian").textContent = "Belum ada tanggal yang dipilih.");
-    $("rincian").innerHTML = "<strong>" + nama(o) + "</strong><br>Approve UK " + rp(o.c + o.t) + " (" + (o.cn + o.tn) + " pinjaman)<br>Sudah cair " + rp(o.c) + " (" + o.cn + ")<br>Menunggu cair " + rp(o.t) + " (" + o.tn + ")";
-    [...$("grafik").children].forEach((b, j) => b.setAttribute("aria-pressed", j === i));
-  };
-  [...$("grafik").children].forEach((b, i) => (b.onclick = () => tampil(i)));
-  document.querySelectorAll("[data-skala]").forEach((b) => b.setAttribute("aria-selected", b.dataset.skala === skala));
-  tampil(list.length - 1);
-  $("grafik").scrollLeft = $("grafik").scrollWidth;
+  const list = [...m.values()];
+  const nama = (o) => skala === "Mingguan" ? "Mgg " + tg(o.k, { day: "numeric", month: "short" }) : hari(o);
+  $("grafik").innerHTML = list.length ? '<div class="grafik">' + batangHari(list, tinggi(list), nama) + "</div>" : "";
+  if (!list.length) return;
+  const kotak = $("grafik").firstChild;
+  pasangKlik(kotak, list, nama);
+  kotak.lastChild.click();
+  kotak.scrollLeft = kotak.scrollWidth;
+}
+// satu grafik harian per BP, skala tinggi batangnya sama supaya bisa dibandingkan
+function grafikBp(dipilih, hari) {
+  const tanggalnya = [...new Set(dipilih.map((v) => v.tgl))];
+  const bp = new Map();
+  let tanpaBp = 0;
+  for (const v of dipilih) {
+    if (!v.bp) { tanpaBp++; continue; }
+    for (const b of v.bp) {
+      const k = b.nama.toLowerCase();
+      if (!bp.has(k)) bp.set(k, { nama: b.nama, hari: new Map(tanggalnya.map((t) => [t, kosongHari(t)])), total: kosongHari("") });
+      tambahHari(bp.get(k).hari.get(v.tgl), b);
+      tambahHari(bp.get(k).total, b);
+    }
+  }
+  const semua = [...bp.values()].sort((a, b) => b.total.c + b.total.t - a.total.c - a.total.t);
+  const max = tinggi(semua.flatMap((b) => [...b.hari.values()]));
+  const info = tanpaBp ? '<p class="short">' + tanpaBp + " data tanggal belum punya rincian BP. Kirim ulang file KP Daily.</p>" : "";
+  $("grafik").innerHTML = info + semua.map((b) => '<div class="bpjudul"><strong>' + aman(b.nama) + "</strong><span>" + jt(b.total.c + b.total.t) + ", " + (b.total.cn + b.total.tn) + ' pinjaman</span></div><div class="grafik mini">' + batangHari([...b.hari.values()], max, hari) + "</div>").join("");
+  $("grafik").querySelectorAll(".grafik").forEach((kotak, i) => {
+    pasangKlik(kotak, [...semua[i].hari.values()], (o) => aman(semua[i].nama) + ", " + hari(o));
+    kotak.scrollLeft = kotak.scrollWidth;
+  });
+  if (semua.length) $("rincian").textContent = "Ketuk batang untuk melihat rincian.";
 }
 document.querySelectorAll("[data-skala]").forEach((b) => (b.onclick = () => grafik(b.dataset.skala)));
 const nilai = (id) => Math.max(0, Number($(id)?.value) || 0);
@@ -485,7 +565,17 @@ saring();
 hitung();
 `;
 
+// dijalankan sebelum halaman tampil supaya tidak berkedip
+const TEMA_AWAL = `try{var t=localStorage.getItem("tema")}catch(e){}document.documentElement.dataset.theme=t||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")`;
 const SCRIPT = `
+const akar = document.documentElement, tombolTema = document.getElementById("tema");
+const labelTema = () => (tombolTema.textContent = akar.dataset.theme === "dark" ? "Mode terang" : "Mode gelap");
+tombolTema.onclick = () => {
+  akar.dataset.theme = akar.dataset.theme === "dark" ? "light" : "dark";
+  try { localStorage.setItem("tema", akar.dataset.theme); } catch {}
+  labelTema();
+};
+labelTema();
 const tabs = [...document.querySelectorAll("nav button")];
 function buka(id) {
   if (id !== "repayment" && id !== "simulasi") id = "disb";
@@ -535,5 +625,5 @@ export function page(key) {
         `Restruktur dikeluarkan: ${g.restru}${kurangFile(g).replace("\n", "<br>")}<br>` +
         [...new Set(g.files.map((d) => `${esc(d.periode)}, diperbarui ${at(d)}`))].join("<br>"), g.target, dropdown(g.name, bpRepayment(g.files, g.target)));
   }
-  return `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${TITLE}</title><link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;600;700&display=swap" rel="stylesheet"><style>${CSS}</style><div class="wrap"><header><h1>${TITLE}</h1><p class="mute">Growth &amp; Quality</p><p><strong>${sekarang}</strong></p><nav><button type="button" data-tab="disb">Disbursement</button><button type="button" data-tab="repayment">Repayment</button><button type="button" data-tab="simulasi">Forecast</button></nav></header><main><div id="tab-disb">${disb}${k ? kartuJenis(k) : ""}${tr.html}</div><div id="tab-repayment" hidden>${repayment}${mitra.html}</div><div id="tab-simulasi" hidden>${sim.html}</div></main></div><script>const D=${data};${CLIENT}${SCRIPT}</script></html>`;
+  return `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${TITLE}</title><script>${TEMA_AWAL}</script><link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;600;700&display=swap" rel="stylesheet"><style>${CSS}</style><div class="wrap"><header><div class="atas"><h1>${TITLE}</h1><button type="button" id="tema"></button></div><p class="mute">Growth &amp; Quality</p><p><strong>${sekarang}</strong></p><nav><button type="button" data-tab="disb">Disbursement</button><button type="button" data-tab="repayment">Repayment</button><button type="button" data-tab="simulasi">Forecast</button></nav>${SURAMADU}</header><main><div id="tab-disb">${disb}${k ? kartuJenis(k) : ""}${tr.html}</div><div id="tab-repayment" hidden>${repayment}${mitra.html}</div><div id="tab-simulasi" hidden>${sim.html}</div></main></div><script>const D=${data};${CLIENT}${SCRIPT}</script></html>`;
 }
