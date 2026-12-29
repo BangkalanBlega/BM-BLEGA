@@ -339,6 +339,15 @@ main>div:not([hidden]),[data-forecast]:not([hidden]),.tiles{gap:16px}section{pad
 @media(min-width:1100px){
 #tab-repayment:not([hidden]){grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
 }
+@media(min-width:1100px){
+[data-forecast=repay]:not([hidden]){grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:12px}
+[data-forecast=repay] section{padding:16px}
+[data-forecast=repay] .gap{margin:8px 0}
+[data-forecast=repay] .isi{grid-template-columns:minmax(0,1fr) 76px;align-items:center;gap:8px;margin-top:6px}
+[data-forecast=repay] input{padding:5px 8px}
+body:has(#tab-simulasi:not([hidden]) [data-forecast=repay]:not([hidden])){padding-top:14px;padding-bottom:14px}
+body:has(#tab-simulasi:not([hidden]) [data-forecast=repay]:not([hidden])) section:has([data-fc]){padding:10px 16px}
+}
 `;
 const kurang = (n, target, paid) => Math.max(0, Math.ceil((n * target) / 100 - 1e-9) - paid);
 const status = (ok, text) => `<em class="${ok ? "ok" : "short"}">${text}</em>`;
