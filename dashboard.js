@@ -14,6 +14,10 @@ const rp = (n) => "Rp " + Math.round(n).toLocaleString("id-ID");
 const esc = (v) => String(v).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 // BP yang punya target disb; target cabang dibagi rata ke mereka
 const BP_DISB = ["Eko Nurcahyo", "Ismail Ismail", "Muyassaroh Muyassaroh"];
+// urutan BP di tab Forecast; nama lain ditaruh di belakang menurut abjad
+const URUTAN_BP = ["Eko Nurcahyo", "Ismail Ismail", "Muyassaroh Muyassaroh", "Wisnu Aji Wahmi"];
+const posisiBp = (nama) => { const i = URUTAN_BP.findIndex((n) => kunci(n) === kunci(nama)); return i < 0 ? URUTAN_BP.length : i; };
+const urutBp = (a, b) => posisiBp(a.nama) - posisiBp(b.nama) || a.nama.localeCompare(b.nama);
 const rapi = (v) => String(v ?? "").trim().replace(/\s+/g, " ");
 const kunci = (v) => rapi(v).toLowerCase();
 // Kelompokkan baris per nama BP; null kalau kolomnya tidak ada
@@ -457,7 +461,7 @@ function simulasi(s) {
   const sim = { target, total: k ? capaiDisb(k).rp : 0, bp: [], bucket: [] };
   if (k) {
     const data = new Map((k.bp || []).map((v) => [kunci(v.nama), v]));
-    sim.bp = BP_DISB.map((nama) => ({ nama, rp: data.has(kunci(nama)) ? capaiDisb(data.get(kunci(nama))).rp : 0 }));
+    sim.bp = BP_DISB.map((nama) => ({ nama, rp: data.has(kunci(nama)) ? capaiDisb(data.get(kunci(nama))).rp : 0 })).sort(urutBp);
   }
   let html = `<section class="dua">${isian("sHari", `Sisa hari kerja (Senin-Jumat: ${sisaHariKerja()})`)}${isian("sTarget", "Forecast persen disb (%)")}</section>`;
   sim.hari = sisaHariKerja();
@@ -473,7 +477,7 @@ function simulasi(s) {
       o.n += v.n; o.paid += v.paid;
       m.set(kunci(v.nama), o);
     }
-    const i = sim.bucket.length, bp = [...m.values()];
+    const i = sim.bucket.length, bp = [...m.values()].sort(urutBp);
     sim.bucket.push({ n: g.n, paid: g.paid, target: g.target, sisa: bp.map((v) => v.n - v.paid) });
     repay += `<section><h2>Forecast ${g.name}</h2><div id="oR${i}"></div>${bp.map((v, j) => isian(`sr${i}_${j}`, `${esc(v.nama)}, tambahan loan bayar (belum ${v.n - v.paid})`)).join("")}</section>`;
   }
