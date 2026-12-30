@@ -286,6 +286,7 @@ small,.mute{display:block;color:var(--mute);font-size:12px}
 .pct{font-size:36px;font-weight:700;line-height:1.05;letter-spacing:-.02em;margin:2px 0}
 .gap{background:var(--badbg);color:var(--bad);border-radius:10px;padding:10px 12px;font-weight:700;font-size:14px;margin:12px 0 8px}
 .gap.ok{background:var(--soft);color:var(--ok)}
+.gap.kejar{background:#fff3d6;color:#9a5200}:root[data-theme=dark] .gap.kejar{background:#3a2e14;color:#ffc457}
 .bar{position:relative;height:16px;margin:12px 0 6px;background:repeating-linear-gradient(90deg,var(--soft) 0 3px,transparent 3px 6px)}
 .bar i{position:absolute;inset:0 auto 0 0;background:repeating-linear-gradient(90deg,var(--teal) 0 3px,transparent 3px 6px)}
 .bar u{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--bad)}
@@ -732,7 +733,7 @@ function hitung() {
     const tambah = S.bp.map((v, i) => nilai("sd" + i) * 1e6);
     const total = S.total + tambah.reduce((a, b) => a + b, 0);
     const lagi = Math.max(0, S.target * persenKejar / 100 - total);
-    $("oKejar").innerHTML = !persenKejar ? "" : '<div class="gap ' + (lagi ? "" : "ok") + '">' + (lagi ? "Untuk " + pct(persenKejar) + " butuh " + rp(lagi) + " lagi" + (hari ? "<br>" + rp(lagi / hari) + " per hari, " + hari + " hari" : "<br>Sisa hari kerja 0") : pct(persenKejar) + " sudah tercapai") + "</div>";
+    $("oKejar").innerHTML = !persenKejar ? "" : '<div class="gap ' + (lagi ? "kejar" : "ok") + '">' + (lagi ? "Untuk " + pct(persenKejar) + " butuh " + rp(lagi) + " lagi" + (hari ? "<br>" + rp(lagi / hari) + " per hari, " + hari + " hari" : "<br>Sisa hari kerja 0") : pct(persenKejar) + " sudah tercapai") + "</div>";
   }
   S.bucket.forEach((g, i) => {
     const paid = g.paid + g.sisa.reduce((a, sisa, j) => a + Math.min(sisa, Math.floor(nilai("sr" + i + "_" + j))), 0);
