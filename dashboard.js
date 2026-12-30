@@ -168,7 +168,8 @@ export function summarize(type, { header, rows }) {
   const ka = cari(head, KOLOM_ANGSURAN), kby = cari(head, KOLOM_BAYAR), kb = cari(head, KOLOM_KURANG);
   const isi = (r, i) => (i < 0 || rapi(r[i]) === "" ? null : num(String(r[i]).replace(/rp|\s/gi, "")));
   const hr = kolomHari(head);
-  // [nama, BP, status, angsuran, dibayar, kurang, hari]; null = tidak ada di file
+  const mj = head.findIndex((h) => /^group[\s_]*name$/.test(h));
+  // [nama, BP, status, angsuran, dibayar, kurang, hari, majelis]; null = tidak ada di file
   const mitra = nm < 0 ? null : rows.filter((r) => !restruktur(r[x])).map((r) => {
     const angsuran = isi(r, ka);
     let bayar = isi(r, kby), sisa = isi(r, kb);
@@ -178,7 +179,7 @@ export function summarize(type, { header, rows }) {
     if (bayar > 0 && sisa > 0) st = "Kurang Bayar";
     // tanpa kolom nominal bayar: yang belum bayar harus dikejar penuh
     if (sisa === null && st === "Belum") sisa = angsuran;
-    return [rapi(r[nm]) || "Tanpa nama", (ag >= 0 && rapi(r[ag])) || "Tanpa nama", st, angsuran, bayar, sisa, hr < 0 ? "" : namaHari(r[hr])];
+    return [rapi(r[nm]) || "Tanpa nama", (ag >= 0 && rapi(r[ag])) || "Tanpa nama", st, angsuran, bayar, sisa, hr < 0 ? "" : namaHari(r[hr]), mj < 0 ? "" : rapi(r[mj])];
   });
   const perluKolom = nm < 0 || ka < 0 || (kby < 0 && kb < 0);
   // nomor customer loan current, untuk dicocokkan dengan Ops Report
@@ -298,7 +299,7 @@ p{margin:6px 0}
 .skala{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0}
 .skala.dwi{grid-template-columns:1fr 1fr}section>.dwi:only-child{margin:0}
 .legenda{display:flex;gap:14px;font-size:12px;color:var(--mute)}.legenda i,.legenda s{display:inline-block;width:10px;height:10px;margin-right:4px;background:var(--teal)}.legenda s{background:#e0a030}
-details.m{margin-top:0;padding:10px 0;border-top:1px solid var(--soft)}details.m summary{display:flex;justify-content:space-between;gap:8px}.warn{color:#c77d0a}details.m summary span small{display:block}
+.majelis{margin-top:16px}.majelis>strong,.majelis>small{display:block}.majelis>small{margin-bottom:6px}details.m{margin-top:0;padding:10px 0;border-top:1px solid var(--soft)}details.m summary{display:flex;justify-content:space-between;gap:8px}.warn{color:#c77d0a}details.m summary span small{display:block}
 .filter{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}label{display:grid;gap:4px;font-size:12px;color:var(--mute);min-width:0}
 input,select{width:100%;min-width:0;padding:9px;border-radius:10px;border:1px solid var(--soft);background:var(--card);color:var(--ink);font:16px system-ui,sans-serif}
 .isi{margin-top:10px}.full{grid-column:1/-1}
@@ -489,7 +490,7 @@ function trend(k, s) {
 const pilih = (id, label, opsi) => `<label>${label}<select id="${id}"><option value="">Semua</option>${opsi.map((o) => `<option value="${esc(o)}">${esc(o)}</option>`).join("")}</select></label>`;
 
 function daftarMitra(s) {
-  const list = [], belum = [], kolom = new Set(), tanpaHari = new Set();
+  const list = [], belum = [], kolom = new Set(), tanpaHari = new Set(), tanpaMajelis = new Set();
   for (const [bucket, , types] of GROUPS) {
     for (const t of types) {
       const d = s.data?.[t];
@@ -498,12 +499,14 @@ function daftarMitra(s) {
       (d.kolom || []).forEach((c) => kolom.add(c));
       // data lama belum punya hari pelayanan
       if (d.mitra.some((m) => !m[6])) tanpaHari.add(label[t] ? "DPD " + label[t] : bucket);
-      for (const m of d.mitra) list.push([bucket, ...m.slice(0, 6), m[6] || ""]);
+      if (d.mitra.some((m) => !m[7])) tanpaMajelis.add(label[t] ? "DPD " + label[t] : bucket);
+      for (const m of d.mitra) list.push([bucket, ...m.slice(0, 6), m[6] || "", m[7] || ""]);
     }
   }
   let info = belum.length ? `<p class="short">Daftar mitra ${belum.join(", ")} belum ada. Kirim ulang filenya lewat WhatsApp.</p>` : "";
   if (kolom.size) info += `<p class="short">Ada kolom (nama, angsuran, atau nominal bayar) yang tidak dikenali. Kolom di file: ${esc([...kolom].join(", "))}</p>`;
   if (tanpaHari.size) info += `<p class="short">Hari pelayanan ${[...tanpaHari].join(", ")} belum lengkap. Kirim ulang filenya lewat WhatsApp.</p>`;
+  if (tanpaMajelis.size) info += `<p class="short">Majelis ${[...tanpaMajelis].join(", ")} belum lengkap. Kirim ulang filenya lewat WhatsApp.</p>`;
   const bps = [...new Set(list.map((m) => m[2]))].map((nama) => ({ nama })).sort(urutBp).map((v) => v.nama);
   const posisiHari = (h) => (URUTAN_HARI.indexOf(h) + 1) || 99;
   const hari = [...new Set(list.map((m) => m[7]).filter(Boolean))].sort((a, b) => posisiHari(a) - posisiHari(b) || a.localeCompare(b));
@@ -560,6 +563,7 @@ document.querySelectorAll("main input, main select").forEach((el) => {
   });
 });
 const uang = (v) => (v === null ? "tidak ada di file" : rp(v));
+const HARI = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"];
 const URUT = { Belum: 0, "Kurang Bayar": 1, Bayar: 2 };
 const KELAS = { Belum: "short", "Kurang Bayar": "warn", Bayar: "ok" };
 const baca = (k) => { try { return sessionStorage.getItem(k); } catch { return null; } };
@@ -575,7 +579,18 @@ function saring() {
   const kejar = r.filter((m) => m[3] !== "Bayar");
   $("jumlah").textContent = r.length + " loan: " + hit("Bayar") + " bayar, " + hit("Kurang Bayar") + " kurang bayar, " + hit("Belum") + " belum" +
     (kejar.some((m) => m[6] !== null) ? ". Harus dikejar " + rp(kejar.reduce((t, m) => t + (m[6] || 0), 0)) + (kejar.some((m) => m[6] === null) ? " (sebagian tanpa nominal)" : "") : "");
-  $("mitra").innerHTML = !(b || a || st || h || q) ? '<p class="mute">Pilih filter atau cari nama untuk menampilkan mitra.</p>' : r.map((m) => '<details class="m" data-m="' + aman(m[8]) + '"' + (terbuka.has(m[8]) ? " open" : "") + '><summary><span>' + aman(m[1]) + (h ? "" : "<small>Hari pelayanan: " + aman(m[7] || "-") + "</small>") + '</span><em class="' + KELAS[m[3]] + '">' + m[3] + "</em></summary><small>" + aman(m[0]) + " - " + aman(m[2]) + " - " + aman(m[7] || "-") + "</small><p>Angsuran: <strong>" + uang(m[4]) + "</strong><br>Sudah dibayar: " + uang(m[5]) + "<br>Kurang: <strong>" + uang(m[6]) + "</strong></p></details>").join("");
+  const baris = (m) => '<details class="m" data-m="' + aman(m[9]) + '"' + (terbuka.has(m[9]) ? " open" : "") + '><summary><span>' + aman(m[1]) + (h ? "" : "<small>Hari pelayanan: " + aman(m[7] || "-") + "</small>") + '</span><em class="' + KELAS[m[3]] + '">' + m[3] + "</em></summary><small>" + aman(m[0]) + " - " + aman(m[2]) + " - " + aman(m[7] || "-") + "</small><p>Angsuran: <strong>" + uang(m[4]) + "</strong><br>Sudah dibayar: " + uang(m[5]) + "<br>Kurang: <strong>" + uang(m[6]) + "</strong></p></details>";
+  // kelompokkan per majelis (dipisah per BP kalau namanya sama), urut hari lalu nama
+  const majelis = new Map();
+  for (const m of r) {
+    const k = m[2] + "|" + m[8].toLowerCase();
+    if (!majelis.has(k)) majelis.set(k, { nama: m[8] || "Tanpa majelis", bp: m[2], isi: [] });
+    majelis.get(k).isi.push(m);
+  }
+  const posisi = (x) => (HARI.indexOf(x) + 1) || 99;
+  const kelompok = [...majelis.values()].map((g) => ({ ...g, hari: [...new Set(g.isi.map((m) => m[7]).filter(Boolean))].sort((x, y) => posisi(x) - posisi(y)) }))
+    .sort((x, y) => posisi(x.hari[0]) - posisi(y.hari[0]) || x.nama.localeCompare(y.nama));
+  $("mitra").innerHTML = !(b || a || st || h || q) ? '<p class="mute">Pilih filter atau cari nama untuk menampilkan mitra.</p>' : kelompok.map((g) => '<div class="majelis"><strong>Majelis ' + aman(g.nama) + "</strong><small>Hari: " + aman(g.hari.join(", ") || "-") + " - BP: " + aman(g.bp) + " - " + g.isi.length + " loan, " + g.isi.filter((m) => m[3] !== "Bayar").length + " harus dikejar</small>" + g.isi.map(baris).join("") + "</div>").join("");
   document.querySelectorAll("details.m").forEach((d) => (d.ontoggle = () => {
     d.open ? terbuka.add(d.dataset.m) : terbuka.delete(d.dataset.m);
     tulis("mitraBuka", JSON.stringify([...terbuka]));
