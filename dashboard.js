@@ -14,7 +14,7 @@ const rp = (n) => "Rp " + Math.round(n).toLocaleString("id-ID");
 const esc = (v) => String(v).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 // BP yang punya target disb; target cabang dibagi rata ke mereka
 const BP_DISB = ["Eko Nurcahyo", "Ismail Ismail", "Muyassaroh Muyassaroh"];
-// urutan BP di tab Forecast; nama lain ditaruh di belakang menurut abjad
+// urutan BP di semua tab; nama lain ditaruh di belakang menurut abjad
 const URUTAN_BP = ["Eko Nurcahyo", "Ismail Ismail", "Muyassaroh Muyassaroh", "Wisnu Aji Wahmi"];
 const posisiBp = (nama) => { const i = URUTAN_BP.findIndex((n) => kunci(n) === kunci(nama)); return i < 0 ? URUTAN_BP.length : i; };
 const urutBp = (a, b) => posisiBp(a.nama) - posisiBp(b.nama) || a.nama.localeCompare(b.nama);
@@ -62,6 +62,15 @@ const jenisLoan = (v) => {
   const angka = t.match(/^(?:(?:cycle|siklus)\D*)?(\d+)(?:\.0+)?$/);
   if (angka && +angka[1] > 0) return +angka[1] === 1 ? "baru" : "sub";
   return "lain";
+};
+// Kolom hari pelayanan, mis. hari_pelayanan, hari_layanan, meeting_day
+const kolomHari = (head) => head.findIndex((h) => /^hari$|hari[\s_]*(pe)?layan|hari[\s_]*(kumpul|pkm|pertemuan)|(meeting|service|collection)[\s_]*day/.test(h));
+const URUTAN_HARI = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"];
+const INGGRIS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+const namaHari = (v) => {
+  const t = kunci(v).replace("'", "");
+  const i = URUTAN_HARI.findIndex((h, n) => t === h.toLowerCase() || t === INGGRIS[n]);
+  return i >= 0 ? URUTAN_HARI[i] : rapi(v);
 };
 const cari = (head, daftar) => daftar.map((n) => head.indexOf(n)).find((i) => i >= 0) ?? -1;
 const iso = (d) => d.toISOString().slice(0, 10);
@@ -155,7 +164,8 @@ export function summarize(type, { header, rows }) {
   const nm = cari(head, KOLOM_MITRA), ag = head.indexOf("agent_fullname");
   const ka = cari(head, KOLOM_ANGSURAN), kby = cari(head, KOLOM_BAYAR), kb = cari(head, KOLOM_KURANG);
   const isi = (r, i) => (i < 0 || rapi(r[i]) === "" ? null : num(String(r[i]).replace(/rp|\s/gi, "")));
-  // [nama, BP, status, angsuran, dibayar, kurang]; null = tidak ada di file
+  const hr = kolomHari(head);
+  // [nama, BP, status, angsuran, dibayar, kurang, hari]; null = tidak ada di file
   const mitra = nm < 0 ? null : rows.filter((r) => !restruktur(r[x])).map((r) => {
     const angsuran = isi(r, ka);
     let bayar = isi(r, kby), sisa = isi(r, kb);
@@ -165,7 +175,7 @@ export function summarize(type, { header, rows }) {
     if (bayar > 0 && sisa > 0) st = "Kurang Bayar";
     // tanpa kolom nominal bayar: yang belum bayar harus dikejar penuh
     if (sisa === null && st === "Belum") sisa = angsuran;
-    return [rapi(r[nm]) || "Tanpa nama", (ag >= 0 && rapi(r[ag])) || "Tanpa nama", st, angsuran, bayar, sisa];
+    return [rapi(r[nm]) || "Tanpa nama", (ag >= 0 && rapi(r[ag])) || "Tanpa nama", st, angsuran, bayar, sisa, hr < 0 ? "" : namaHari(r[hr])];
   });
   const perluKolom = nm < 0 || ka < 0 || (kby < 0 && kb < 0);
   // nomor customer loan current, untuk dicocokkan dengan Ops Report
@@ -285,7 +295,7 @@ p{margin:6px 0}
 .skala{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0}
 .skala.dwi{grid-template-columns:1fr 1fr}section>.dwi:only-child{margin:0}
 .legenda{display:flex;gap:14px;font-size:12px;color:var(--mute)}.legenda i,.legenda s{display:inline-block;width:10px;height:10px;margin-right:4px;background:var(--teal)}.legenda s{background:#e0a030}
-details.m{margin-top:0;padding:10px 0;border-top:1px solid var(--soft)}details.m summary{display:flex;justify-content:space-between;gap:8px}.warn{color:#c77d0a}
+details.m{margin-top:0;padding:10px 0;border-top:1px solid var(--soft)}details.m summary{display:flex;justify-content:space-between;gap:8px}.warn{color:#c77d0a}details.m summary span small{display:block}
 .filter{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}label{display:grid;gap:4px;font-size:12px;color:var(--mute);min-width:0}
 input,select{width:100%;min-width:0;padding:9px;border-radius:10px;border:1px solid var(--soft);background:var(--card);color:var(--ink);font:16px system-ui,sans-serif}
 .isi{margin-top:10px}.full{grid-column:1/-1}
@@ -375,7 +385,7 @@ function bpDisb(k, target) {
     ...BP_DISB.map((nama) => ({ cair: kosong, tunggu: kosong, gagal: kosong, ...data.get(kunci(nama)), nama, t: jatah })),
     ...k.bp.filter((v) => !BP_DISB.some((n) => kunci(n) === kunci(v.nama))).map((v) => ({ ...v, t: 0 })),
   ];
-  return `<ul>${semua.map((v) => {
+  return `<ul>${semua.sort(urutBp).map((v) => {
     const c = capaiDisb(v);
     return baris(v.nama, v.t ? (c.rp / v.t) * 100 : null, undefined,
       !v.t ? "<em>Tanpa target disb</em>" : status(c.rp >= v.t, c.rp >= v.t ? "Target tercapai" : "Kurang " + rp(v.t - c.rp)),
@@ -390,7 +400,7 @@ function kartuJenis(k) {
   if (j.kolom) return `<section>${judul}<p class="short">Kolom kategori_cycle tidak ada. Kolom di file: ${esc(j.kolom.join(", "))}</p></section>`;
   const nama = [["baru", "New"], ["sub", "Subsequent"]];
   const kotak = nama.map(([x, label]) => `<div><small>${label}</small><b>${j.total[x].n} loan</b><small>${rp(j.total[x].rp)}</small></div>`).join("");
-  const perBpnya = !j.bp ? "" : dropdown("jenis", `<ul>${j.bp.map((v) => `<li><div><strong>${esc(v.nama)}</strong></div><div>${nama.map(([x, label]) => `${label}: <strong>${v[x].n}</strong> loan, ${rp(v[x].rp)}`).join("<br>")}</div></li>`).join("")}</ul>`);
+  const perBpnya = !j.bp ? "" : dropdown("jenis", `<ul>${[...j.bp].sort(urutBp).map((v) => `<li><div><strong>${esc(v.nama)}</strong></div><div>${nama.map(([x, label]) => `${label}: <strong>${v[x].n}</strong> loan, ${rp(v[x].rp)}`).join("<br>")}</div></li>`).join("")}</ul>`);
   const asing = j.total.lain.n ? `<p class="short">${j.total.lain.n} loan (${rp(j.total.lain.rp)}) belum masuk kelompok. Isi kategori_cycle: ${esc((j.asing || []).join(", "))}</p>` : "";
   return `<section>${judul}<div class="duo">${kotak}</div>${asing}<small>Hanya yang sudah cair dan menunggu pencairan.</small>${perBpnya}</section>`;
 }
@@ -405,7 +415,7 @@ function bpRepayment(files, target) {
     }
   }
   if (!m.size) return KIRIM_ULANG;
-  const list = [...m.values()].map((v) => ({ ...v, gap: kurang(v.n, target, v.paid) })).sort((a, b) => b.gap - a.gap);
+  const list = [...m.values()].map((v) => ({ ...v, gap: kurang(v.n, target, v.paid) })).sort(urutBp);
   return (files.some((f) => !f.bp) ? "<p>Sebagian file belum punya rincian BP. Kirim ulang lewat WhatsApp.</p>" : "") +
     `<ul>${list.map((v) => baris(v.nama, v.n ? (v.paid / v.n) * 100 : 0, target, status(!v.gap, v.gap ? `Kurang ${v.gap} loan` : "Target tercapai"),
       `${v.paid} dari ${v.n} loan bayar. Restruktur dikeluarkan: ${v.restru}`)).join("")}</ul>`;
@@ -444,7 +454,7 @@ function currentVsOps(s, target) {
     m.set(kunci(nama), o);
   }
   const n = cur.cust.length, gap = kurang(n, target, paid);
-  const list = [...m.values()].map((v) => ({ ...v, gap: kurang(v.n, target, v.paid) })).sort((a, b) => b.gap - a.gap);
+  const list = [...m.values()].map((v) => ({ ...v, gap: kurang(v.n, target, v.paid) })).sort(urutBp);
   const perBpnya = `<ul>${list.map((v) => baris(v.nama, (v.paid / v.n) * 100, target, status(!v.gap, v.gap ? `Kurang ${v.gap} loan` : "Target tercapai"),
     `${v.paid} paid, ${v.n - v.paid - v.tidakAda} belum paid, ${v.tidakAda} tidak ada di Ops Report`)).join("")}</ul>`;
   return isiKartu(n ? (paid / n) * 100 : 0, !gap, gap ? `Kurang ${gap} loan` : "Target tercapai",
@@ -476,20 +486,25 @@ function trend(k, s) {
 const pilih = (id, label, opsi) => `<label>${label}<select id="${id}"><option value="">Semua</option>${opsi.map((o) => `<option value="${esc(o)}">${esc(o)}</option>`).join("")}</select></label>`;
 
 function daftarMitra(s) {
-  const list = [], belum = [], kolom = new Set();
+  const list = [], belum = [], kolom = new Set(), tanpaHari = new Set();
   for (const [bucket, , types] of GROUPS) {
     for (const t of types) {
       const d = s.data?.[t];
       if (!d) continue;
       if (!d.mitra || (d.mitra[0] && d.mitra[0].length < 6)) { belum.push(label[t] ? "DPD " + label[t] : bucket); (d.kolom || []).forEach((c) => kolom.add(c)); continue; }
       (d.kolom || []).forEach((c) => kolom.add(c));
-      for (const m of d.mitra) list.push([bucket, ...m]);
+      // data lama belum punya hari pelayanan
+      if (d.mitra.some((m) => !m[6])) tanpaHari.add(label[t] ? "DPD " + label[t] : bucket);
+      for (const m of d.mitra) list.push([bucket, ...m.slice(0, 6), m[6] || ""]);
     }
   }
   let info = belum.length ? `<p class="short">Daftar mitra ${belum.join(", ")} belum ada. Kirim ulang filenya lewat WhatsApp.</p>` : "";
   if (kolom.size) info += `<p class="short">Ada kolom (nama, angsuran, atau nominal bayar) yang tidak dikenali. Kolom di file: ${esc([...kolom].join(", "))}</p>`;
-  const bps = [...new Set(list.map((m) => m[2]))].sort();
-  return { list, html: `<section class="full"><h2>Daftar mitra</h2>${info}<div class="filter">${pilih("fBucket", "Bucket", GROUPS.map((g) => g[0]))}${pilih("fBp", "BP", bps)}${pilih("fStatus", "Status", ["Belum", "Kurang Bayar", "Bayar"])}<label>Cari nama<input id="fCari" type="search"></label></div><p id="jumlah" class="mute"></p><div id="mitra"></div></section>` };
+  if (tanpaHari.size) info += `<p class="short">Hari pelayanan ${[...tanpaHari].join(", ")} belum lengkap. Kirim ulang filenya lewat WhatsApp.</p>`;
+  const bps = [...new Set(list.map((m) => m[2]))].map((nama) => ({ nama })).sort(urutBp).map((v) => v.nama);
+  const posisiHari = (h) => (URUTAN_HARI.indexOf(h) + 1) || 99;
+  const hari = [...new Set(list.map((m) => m[7]).filter(Boolean))].sort((a, b) => posisiHari(a) - posisiHari(b) || a.localeCompare(b));
+  return { list, html: `<section class="full"><h2>Daftar mitra</h2>${info}<div class="filter">${pilih("fBucket", "Bucket", GROUPS.map((g) => g[0]))}${pilih("fBp", "BP", bps)}${pilih("fHari", "Hari pelayanan", hari)}${pilih("fStatus", "Status", ["Belum", "Kurang Bayar", "Bayar"])}<label>Cari nama<input id="fCari" type="search"></label></div><p id="jumlah" class="mute"></p><div id="mitra"></div></section>` };
 }
 
 function sisaHariKerja() {
@@ -549,15 +564,15 @@ const tulis = (k, v) => { try { sessionStorage.setItem(k, v); } catch {} };
 let terbuka = new Set();
 try { terbuka = new Set(JSON.parse(baca("mitraBuka") || "[]")); } catch {}
 function saring() {
-  const b = $("fBucket").value, a = $("fBp").value, st = $("fStatus").value, q = $("fCari").value.toLowerCase();
+  const b = $("fBucket").value, a = $("fBp").value, st = $("fStatus").value, h = $("fHari").value, q = $("fCari").value.toLowerCase();
   const r = D.mitra.map((m, i) => [...m, m[0] + "|" + m[1] + "|" + i])
-    .filter((m) => (!b || m[0] === b) && (!a || m[2] === a) && (!st || m[3] === st) && m[1].toLowerCase().includes(q))
+    .filter((m) => (!b || m[0] === b) && (!a || m[2] === a) && (!st || m[3] === st) && (!h || m[7] === h) && m[1].toLowerCase().includes(q))
     .sort((x, y) => URUT[x[3]] - URUT[y[3]] || (y[6] || 0) - (x[6] || 0) || x[1].localeCompare(y[1]));
   const hit = (s) => r.filter((m) => m[3] === s).length;
   const kejar = r.filter((m) => m[3] !== "Bayar");
   $("jumlah").textContent = r.length + " loan: " + hit("Bayar") + " bayar, " + hit("Kurang Bayar") + " kurang bayar, " + hit("Belum") + " belum" +
     (kejar.some((m) => m[6] !== null) ? ". Harus dikejar " + rp(kejar.reduce((t, m) => t + (m[6] || 0), 0)) + (kejar.some((m) => m[6] === null) ? " (sebagian tanpa nominal)" : "") : "");
-  $("mitra").innerHTML = !(b || a || st || q) ? '<p class="mute">Pilih filter atau cari nama untuk menampilkan mitra.</p>' : r.map((m) => '<details class="m" data-m="' + aman(m[7]) + '"' + (terbuka.has(m[7]) ? " open" : "") + '><summary><span>' + aman(m[1]) + '</span><em class="' + KELAS[m[3]] + '">' + m[3] + "</em></summary><small>" + aman(m[0]) + " - " + aman(m[2]) + "</small><p>Angsuran: <strong>" + uang(m[4]) + "</strong><br>Sudah dibayar: " + uang(m[5]) + "<br>Kurang: <strong>" + uang(m[6]) + "</strong></p></details>").join("");
+  $("mitra").innerHTML = !(b || a || st || h || q) ? '<p class="mute">Pilih filter atau cari nama untuk menampilkan mitra.</p>' : r.map((m) => '<details class="m" data-m="' + aman(m[8]) + '"' + (terbuka.has(m[8]) ? " open" : "") + '><summary><span>' + aman(m[1]) + (h ? "" : "<small>Hari pelayanan: " + aman(m[7] || "-") + "</small>") + '</span><em class="' + KELAS[m[3]] + '">' + m[3] + "</em></summary><small>" + aman(m[0]) + " - " + aman(m[2]) + " - " + aman(m[7] || "-") + "</small><p>Angsuran: <strong>" + uang(m[4]) + "</strong><br>Sudah dibayar: " + uang(m[5]) + "<br>Kurang: <strong>" + uang(m[6]) + "</strong></p></details>").join("");
   document.querySelectorAll("details.m").forEach((d) => (d.ontoggle = () => {
     d.open ? terbuka.add(d.dataset.m) : terbuka.delete(d.dataset.m);
     tulis("mitraBuka", JSON.stringify([...terbuka]));
@@ -651,6 +666,7 @@ function grafik(skala) {
 }
 // satu grafik harian per BP, skala tinggi batangnya sama supaya bisa dibandingkan
 function grafikBp(dipilih, hari) {
+  const posisi = (n) => { const i = D.urutan.indexOf(n.toLowerCase()); return i < 0 ? D.urutan.length : i; };
   const tanggalnya = [...new Set(dipilih.map((v) => v.tgl))];
   const bp = new Map();
   let tanpaBp = 0;
@@ -663,7 +679,8 @@ function grafikBp(dipilih, hari) {
       tambahHari(bp.get(k).total, b);
     }
   }
-  const semua = [...bp.values()].sort((a, b) => b.total.c + b.total.t - a.total.c - a.total.t);
+  const semua = [...bp.values()].sort((a, b) => posisi(a.nama) - posisi(b.nama) || a.nama.localeCompare(b.nama));
+  
   const max = tinggi(semua.flatMap((b) => [...b.hari.values()]));
   const info = tanpaBp ? '<p class="short">' + tanpaBp + " data tanggal belum punya rincian BP. Kirim ulang file KP Daily.</p>" : "";
   $("grafik").innerHTML = info + semua.map((b) => '<div class="bpjudul"><strong>' + aman(b.nama) + "</strong><span>" + jt(b.total.c + b.total.t) + ", " + (b.total.cn + b.total.tn) + ' pinjaman</span></div><div class="grafik mini">' + batangHari([...b.hari.values()], max, hari) + "</div>").join("");
@@ -789,7 +806,7 @@ export function page(key) {
         .map(([nama, v]) => `<div><small>${nama}</small><b>${rp(v.rp)}</b><small>${v.n} pinjaman</small></div>`).join("")}</div>`;
   const tr = k ? trend(k, s) : { data: { list: [] }, html: "" };
   const mitra = daftarMitra(s), sim = simulasi(s);
-  const data = JSON.stringify({ mitra: mitra.list, sim: sim.sim, trend: tr.data }).replace(/</g, "\\u003c");
+  const data = JSON.stringify({ mitra: mitra.list, sim: sim.sim, trend: tr.data, urutan: URUTAN_BP.map(kunci) }).replace(/</g, "\\u003c");
   const sekarang = hariTgl(hariIni(), { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   let repayment = "";
   for (const def of GROUPS) {
