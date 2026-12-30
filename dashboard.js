@@ -341,7 +341,11 @@ html[data-side=buka] #tirai{display:block}
 .grafik span{display:flex;flex-direction:column;justify-content:flex-end;height:140px;margin:4px 10px}.grafik i{background:var(--teal)}.grafik s{background:#e0a030}
 .grafik.mini span{height:70px}
 .bpjudul{display:flex;justify-content:space-between;gap:8px;margin-top:14px;border-top:1px solid var(--soft);padding-top:10px}
+.fd{display:grid;gap:14px;align-content:start}.fd>div{min-width:0}.fd .dua{margin-top:8px}
+.bpf{display:grid;grid-template-columns:minmax(0,1fr) 110px;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--soft);color:var(--ink);font-size:14px}
+.bpf strong{display:block}.bpf.kepala{padding-top:0;color:var(--mute);font-size:12px}
 @media(min-width:900px){
+.fd{grid-template-columns:repeat(2,minmax(0,1fr));gap:40px;align-items:start}
 body{padding:28px}.wrap{max-width:1180px;gap:16px}
 header{padding:12px 20px 14px}header h1{font-size:22px}.tgl{font-size:13px}.jembatan{left:auto;right:0;width:55%}
 html[data-side=buka] body{padding-left:268px}html[data-side=buka] #tirai{display:none}#tutup{display:block}
@@ -528,11 +532,14 @@ function simulasi(s) {
     const data = new Map((k.bp || []).map((v) => [kunci(v.nama), v]));
     sim.bp = BP_DISB.map((nama) => ({ nama, rp: data.has(kunci(nama)) ? capaiDisb(data.get(kunci(nama))).rp : 0 })).sort(urutBp);
   }
-  let html = `<section class="dua">${isian("sHari", `Sisa hari kerja (Senin-Jumat: ${sisaHariKerja()})`)}${isian("sTarget", "Forecast persen disb (%)")}</section>`;
+  const atur = `<div class="dua">${isian("sHari", `Sisa hari kerja (Senin-Jumat: ${sisaHariKerja()})`)}${isian("sTarget", "Forecast persen disb (%)")}</div>`;
+  let html = "";
   sim.hari = sisaHariKerja();
   let repay = "";
-  if (k && target) html += `<section><h2>Forecast disbursement</h2><div id="oDisb"></div><div id="oKejar"></div><div id="oBp"></div>${sim.bp.map((v, i) => isian("sd" + i, `${esc(v.nama)}, tambahan (juta Rp)`)).join("")}</section>`;
-  else html += "<section><h2>Forecast disbursement</h2><p>Perlu file KP Daily dan target disb.</p></section>";
+  if (k && target) {
+    const baris = sim.bp.map((v, i) => `<label class="bpf"><span>${esc(v.nama)}<strong id="oB${i}"></strong></span><input id="sd${i}" type="number" min="0" inputmode="decimal" placeholder="0"></label>`).join("");
+    html += `<section class="fd"><div><h2>Forecast disbursement</h2><div id="oDisb"></div><div id="oKejar"></div>${atur}</div><div><div class="bpf kepala"><span>Per BP</span><span>Tambahan (juta Rp)</span></div>${baris}<div id="oBp"></div></div></section>`;
+  } else html += `<section><h2>Forecast disbursement</h2><p>Perlu file KP Daily dan target disb.</p>${atur}</section>`;
   for (const def of GROUPS) {
     const g = gabung(s, def);
     if (!g) continue;
@@ -717,7 +724,8 @@ function hitung() {
     const total = S.total + add.reduce((a, b) => a + b, 0), gap = Math.max(0, S.target - total);
     $("oDisb").innerHTML = '<div class="pct">' + pct(total / S.target * 100) + "</div><p>" + rp(total) + " dari " + rp(S.target) + '</p><div class="gap ' + (gap ? "" : "ok") + '">' + (gap ? "Kurang " + rp(gap) + (hari ? "<br>Perlu " + rp(gap / hari) + " per hari" : "") : "Target tercapai") + "</div>";
     const juta = (n) => "Rp " + (n / 1e6).toLocaleString("id-ID", { maximumFractionDigits: 2 }) + " juta";
-    $("oBp").innerHTML = "<p>" + S.bp.map((v, i) => aman(v.nama) + ": <strong>" + juta(v.rp + add[i]) + " (" + pct((v.rp + add[i]) / (S.target / S.bp.length) * 100) + ")</strong>").join("<br>") + "</p><p>Total penambahan manual: <strong>" + juta(total - S.total) + "</strong></p>";
+    S.bp.forEach((v, i) => ($("oB" + i).textContent = juta(v.rp + add[i]) + " (" + pct((v.rp + add[i]) / (S.target / S.bp.length) * 100) + ")"));
+    $("oBp").innerHTML = "<p>Total penambahan manual: <strong>" + juta(total - S.total) + "</strong></p>";
   }
   if ($("oKejar")) {
     const persenKejar = nilai("sTarget");
