@@ -63,8 +63,11 @@ const jenisLoan = (v) => {
   if (angka && +angka[1] > 0) return +angka[1] === 1 ? "baru" : "sub";
   return "lain";
 };
-// Kolom hari pelayanan, mis. hari_pelayanan, hari_layanan, meeting_day
-const kolomHari = (head) => head.findIndex((h) => /^hari$|hari[\s_]*(pe)?layan|hari[\s_]*(kumpul|pkm|pertemuan)|(meeting|service|collection)[\s_]*day/.test(h));
+// Kolom hari pelayanan: schedule_day (current dan DPD); nama lain sebagai cadangan
+const kolomHari = (head) => {
+  const i = head.findIndex((h) => /^schedule[\s_]*day$/.test(h));
+  return i >= 0 ? i : head.findIndex((h) => /^hari$|hari[\s_]*(pe)?layan|hari[\s_]*(kumpul|pkm|pertemuan)|(meeting|service|collection)[\s_]*day/.test(h));
+};
 const URUTAN_HARI = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"];
 const INGGRIS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 const namaHari = (v) => {
