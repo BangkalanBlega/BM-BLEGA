@@ -569,7 +569,7 @@ function simulasi(s) {
     }
     const i = sim.bucket.length, bp = [...m.values()].sort(urutBp);
     sim.bucket.push({ n: g.n, paid: g.paid, target: g.target, sisa: bp.map((v) => v.n - v.paid) });
-    repay += `<section><h2>Forecast ${g.name}</h2><div id="oR${i}"></div>${bp.map((v, j) => isian(`sr${i}_${j}`, `${esc(v.nama)}, tambahan loan bayar (belum ${v.n - v.paid})`)).join("")}</section>`;
+    repay += `<section><h2>Forecast ${g.name}</h2><div id="oR${i}"></div>${bp.map((v, j) => isian(`sr${i}_${j}`, `${esc(v.nama)}, sisa ${v.n - v.paid} dari ${v.n} loan`)).join("")}</section>`;
   }
   return { sim, disb: html, repay: repay || "<section><p>Belum ada file repayment.</p></section>" };
 }
