@@ -260,17 +260,11 @@ export function command(text) {
 const TITLE = "AMARTHA BUSINESS MANAGEMENT";
 // ikon menu samping
 const ikon = (d) => `<svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
-const MENU = [["disb", "Disbursement", "M3 7h18v10H3zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"], ["repayment", "Repayment", "M5 12.5l4.5 4.5L19 7.5"], ["simulasi", "Forecast", "M4 17l5-5 4 4 7-8M15 8h5v5"]];
-// siluet Jembatan Suramadu: dua menara kabel di tengah dan tiang-tiang bentang pendekat
-function jembatan() {
-  let d = "";
-  for (let x = 20; x <= 1180; x += 58) if (Math.abs(x - 455) > 40 && Math.abs(x - 745) > 40) d += `M${x - 4} 204h8l3 56h-14z`;
-  let kabel = "";
-  for (const m of [455, 745]) {
-    d += `M${m - 22} 260L${m - 11} 22h7L${m - 11} 260zM${m + 22} 260L${m + 11} 22h-7L${m + 11} 260zM${m - 13} 92h26v7h-26zM${m - 17} 168h34v8h-34z`;
-    for (let i = 1; i <= 9; i++) kabel += `M${m - 8} ${28 + i * 7}L${m - i * 16} 196M${m + 8} ${28 + i * 7}L${m + i * 16} 196`;
-  }
-  return `<svg class="jembatan" viewBox="0 0 1200 260" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><path class="kabel" d="${kabel}"/><path d="M0 196h1200v10H0z${d}"/></svg>`;
+const MENU = [["summary", "Summary", "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"], ["disb", "Disbursement", "M3 7h18v10H3zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"], ["repayment", "Repayment", "M5 12.5l4.5 4.5L19 7.5"], ["simulasi", "Forecast", "M4 17l5-5 4 4 7-8M15 8h5v5"]];
+// siluet karapan sapi Madura: sepasang sapi berlari menarik kaleles beserta jokinya
+function karapan() {
+  const sapi = `<path d="M150 92C165 78 190 84 212 86C232 86 245 66 265 68C280 70 290 82 304 82L326 70C334 66 344 70 350 78L372 98C377 105 370 114 361 110L338 100C326 106 318 122 302 132C285 144 262 136 232 136C205 136 190 146 170 138C150 132 138 108 150 92Z"/><path d="M328 72C322 52 332 40 348 34C340 46 340 56 342 70ZM338 72C344 56 356 50 370 50C358 58 352 66 350 78ZM322 74L304 66L320 84Z"/><g class="kaki"><path d="M292 124L330 144L372 150M274 130L298 160L334 180M170 126L132 144L106 176M190 134L170 160L134 168"/><path d="M152 96C128 84 112 90 92 70"/></g>`;
+  return `<svg class="karapan" viewBox="0 0 410 190" preserveAspectRatio="xMaxYMax meet" aria-hidden="true"><g class="jauh" transform="translate(26 -14)">${sapi}</g>${sapi}<g class="kaki"><path d="M262 92L62 160M10 182L110 146"/><path d="M78 100L98 124L86 152M78 100L66 126L48 162"/></g><path d="M70 104C76 80 94 62 116 62L128 74C112 80 100 92 92 110Z"/><circle cx="131" cy="56" r="12"/><path d="M121 50C106 40 92 44 82 36C90 54 106 60 122 60Z"/><g class="kaki"><path d="M116 72L142 90L168 92M112 70L106 40L132 14"/></g></svg>`;
 }
 const CSS = `
 :root{color-scheme:light;--bg:#f1f2f4;--card:#fff;--ink:#10201f;--mute:#667675;--teal:#174c4a;--soft:#e3e9e8;--ok:#0f8a4b;--bad:#c4322b;--badbg:#fdeceb}
@@ -309,8 +303,8 @@ input,select{width:100%;min-width:0;padding:9px;border-radius:10px;border:1px so
 .aksi{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.aksi button{border:1px solid var(--soft);border-radius:8px;padding:6px 10px;background:none;color:var(--ink);cursor:pointer}
 header{position:relative;overflow:hidden;isolation:isolate;background:linear-gradient(180deg,#0b1514,#152422 55%,#1b302d);color:#fff;padding:10px 14px 14px}
 h1,.cabang{line-height:1.2}header h1{font-size:17px}.tgl{margin-right:auto;font-size:12px}
-.jembatan{position:absolute;left:0;bottom:0;width:100%;height:auto;max-height:100%;z-index:-1;fill:#6fc5b5;opacity:.2;pointer-events:none}
-.jembatan .kabel{fill:none;stroke:#6fc5b5;stroke-width:1.2}
+.karapan{position:absolute;right:0;bottom:0;width:78%;height:auto;max-height:100%;z-index:-1;fill:#6fc5b5;opacity:.3;pointer-events:none}
+.karapan .kaki{fill:none;stroke:#6fc5b5;stroke-width:8;stroke-linecap:round;stroke-linejoin:round}.karapan .jauh{opacity:.5}
 header h1,header p{text-shadow:0 1px 6px rgba(0,0,0,.8)}
 .cabang{margin:2px 0 0;font-size:12px;font-weight:700;color:#c3d3d1;text-transform:uppercase}
 .moto{margin:4px 0 0;font-size:10px;color:#6fd0bd;font-weight:700;text-transform:uppercase}
@@ -346,9 +340,10 @@ html[data-side=buka] #tirai{display:block}
 .bpf{display:grid;grid-template-columns:minmax(0,1fr) 110px;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--soft);color:var(--ink);font-size:14px}
 .bpf strong{display:block}.bpf.kepala{padding-top:0;color:var(--mute);font-size:12px}
 @media(min-width:900px){
+#tab-summary:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
 .fd{grid-template-columns:repeat(2,minmax(0,1fr));gap:40px;align-items:start}
 body{padding:28px}.wrap{max-width:1180px;gap:16px}
-header{padding:12px 20px 14px}header h1{font-size:22px}.tgl{font-size:13px}.jembatan{left:auto;right:0;width:55%}
+header{padding:12px 20px 14px}header h1{font-size:22px}.tgl{font-size:13px}.karapan{width:40%}
 html[data-side=buka] body{padding-left:268px}html[data-side=buka] #tirai{display:none}#tutup{display:block}
 main>div:not([hidden]),[data-forecast]:not([hidden]),.tiles{gap:16px}section{padding:24px}
 .tiles>div{padding:18px 20px}.tiles b{font-size:16px}
@@ -356,6 +351,7 @@ main>div:not([hidden]),[data-forecast]:not([hidden]),.tiles{gap:16px}section{pad
 #tab-disb .pct{font-size:44px}
 }
 @media(min-width:1100px){
+#tab-summary:not([hidden]){grid-template-columns:repeat(4,minmax(0,1fr))}
 #tab-repayment:not([hidden]){grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
 }
 @media(min-width:1100px){
@@ -781,7 +777,7 @@ addEventListener("keydown", (e) => { if (e.key === "Escape" && !lebar.matches) a
 requestAnimationFrame(() => akar.classList.add("siap"));
 const tabs = [...document.querySelectorAll("nav button")];
 function buka(id) {
-  if (id !== "repayment" && id !== "simulasi") id = "disb";
+  if (id !== "disb" && id !== "repayment" && id !== "simulasi") id = "summary";
   tabs.forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === id));
   document.querySelectorAll("main > div").forEach((d) => (d.hidden = d.id !== "tab-" + id));
   history.replaceState(null, "", location.pathname + location.search + "#" + id);
@@ -815,6 +811,27 @@ setInterval(() => {
   if (!["INPUT", "SELECT"].includes(document.activeElement?.tagName) && !document.querySelector("details.m[open], #pilihTgl[open]") && !(akar.dataset.side === "buka" && !lebar.matches)) location.reload();
 }, 60000);
 `;
+// ringkasan semua pencapaian di tab pertama
+function ringkasan(s) {
+  const k = s.data?.kpDaily, t = s.targetDisb || 0, c = k ? capaiDisb(k).rp : 0;
+  const kosong = (judul, teks) => `<section><h2>${judul}</h2><p class="mute">${teks}</p></section>`;
+  const disb = !k ? kosong("Disbursement", "Belum ada file KP Daily.")
+    : card("Disbursement", t ? (c / t) * 100 : null, t && c >= t, !t ? "Target belum diisi" : c >= t ? "Target tercapai" : "Kurang " + rp(t - c),
+      t ? `${rp(c)} dari ${rp(t)}` : `${rp(c)} tercapai`, `Diperbarui ${waktu(k)}`);
+  return disb + GROUPS.map((def) => {
+    const [nama, target, types] = def;
+    const judul = nama === "Current" ? "Repayment Current" : nama;
+    const g = gabung(s, def);
+    if (!g) return kosong(judul, `Belum ada file. Target ${persen(target)}.`);
+    const rinci = types.length < 2 ? "" : `<details data-k="ringkas3190"><summary>Lihat DPD 31-60 dan 61-90</summary><ul>${types.map((x) => {
+      const d = s.data[x];
+      const pct = d && d.n ? (d.paid / d.n) * 100 : null;
+      return baris("DPD " + label[x], pct, target, "", d ? `${d.paid} dari ${d.n} mitra paid` : "Belum ada file");
+    }).join("")}</ul></details>`;
+    const catatan = [kurangFile(g).trim(), ...new Set(g.files.map((d) => `Diperbarui ${waktu(d)}`))].filter(Boolean).join("<br>");
+    return card(judul, g.pct, !g.gap, hasil(g), `${g.paid} dari ${g.n} loan bayar`, catatan, target, rinci);
+  }).join("");
+}
 export function page(key) {
   const s = load();
   if (!s.key || key !== s.key) return null;
@@ -851,5 +868,5 @@ export function page(key) {
       ? `<section><h2>${def[0]}</h2>${isi}</section>`
       : `<section><h2>Current</h2><div class="skala dwi"><button type="button" data-cur="data">SuperSet</button><button type="button" data-cur="ops">Ngmis</button></div><div data-versi="data">${isi}</div><div data-versi="ops" hidden>${currentVsOps(s, def[1])}</div></section>`;
   }
-  return `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${TITLE}</title><script>${TEMA_AWAL}</script><link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;600;700&display=swap" rel="stylesheet"><style>${CSS}</style><div id="tirai"></div><aside id="samping"><div class="merek"><div><b>Monitoring</b><small>Branch Blega</small></div><button type="button" id="tutup" aria-label="Sembunyikan menu">${ikon("M4 5h16v14H4zM9 5v14")}</button></div><nav>${MENU.map(([id, nama, d]) => `<button type="button" data-tab="${id}">${ikon(d)}<span>${nama}</span></button>`).join("")}</nav></aside><div class="wrap"><header>${jembatan()}<div class="atas"><button type="button" id="menu" aria-label="Tampilkan menu" aria-controls="samping">${ikon("M4 7h16M4 12h16M4 17h16")}</button><strong class="tgl">${sekarang}</strong><button type="button" id="tema"></button></div><h1>${TITLE}</h1><p class="cabang">Branch Blega</p><p class="moto">Growth · Quality · Performance</p></header><main><div id="tab-disb">${disb}${k ? kartuJenis(k) : ""}${tr.html}</div><div id="tab-repayment" hidden>${repayment}${mitra.html}</div><div id="tab-simulasi" hidden><section><div class="skala dwi"><button type="button" data-fc="disb">Disbursement</button><button type="button" data-fc="repay">Repayment</button></div></section><div data-forecast="disb">${sim.disb}</div><div data-forecast="repay" hidden>${sim.repay}</div></div></main></div><script>const D=${data};${CLIENT}${SCRIPT}</script></html>`;
+  return `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${TITLE}</title><script>${TEMA_AWAL}</script><link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;600;700&display=swap" rel="stylesheet"><style>${CSS}</style><div id="tirai"></div><aside id="samping"><div class="merek"><div><b>Monitoring</b><small>Branch Blega</small></div><button type="button" id="tutup" aria-label="Sembunyikan menu">${ikon("M4 5h16v14H4zM9 5v14")}</button></div><nav>${MENU.map(([id, nama, d]) => `<button type="button" data-tab="${id}">${ikon(d)}<span>${nama}</span></button>`).join("")}</nav></aside><div class="wrap"><header>${karapan()}<div class="atas"><button type="button" id="menu" aria-label="Tampilkan menu" aria-controls="samping">${ikon("M4 7h16M4 12h16M4 17h16")}</button><strong class="tgl">${sekarang}</strong><button type="button" id="tema"></button></div><h1>${TITLE}</h1><p class="cabang">Branch Blega</p><p class="moto">Growth · Quality · Performance</p></header><main><div id="tab-summary">${ringkasan(s)}</div><div id="tab-disb" hidden>${disb}${k ? kartuJenis(k) : ""}${tr.html}</div><div id="tab-repayment" hidden>${repayment}${mitra.html}</div><div id="tab-simulasi" hidden><section><div class="skala dwi"><button type="button" data-fc="disb">Disbursement</button><button type="button" data-fc="repay">Repayment</button></div></section><div data-forecast="disb">${sim.disb}</div><div data-forecast="repay" hidden>${sim.repay}</div></div></main></div><script>const D=${data};${CLIENT}${SCRIPT}</script></html>`;
 }
