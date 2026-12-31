@@ -264,7 +264,14 @@ const MENU = [["summary", "Summary", "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13
 // siluet karapan sapi Madura: sepasang sapi berlari menarik kaleles beserta jokinya
 function karapan() {
   const sapi = `<path d="M150 92C165 78 190 84 212 86C232 86 245 66 265 68C280 70 290 82 304 82L326 70C334 66 344 70 350 78L372 98C377 105 370 114 361 110L338 100C326 106 318 122 302 132C285 144 262 136 232 136C205 136 190 146 170 138C150 132 138 108 150 92Z"/><path d="M328 72C322 52 332 40 348 34C340 46 340 56 342 70ZM338 72C344 56 356 50 370 50C358 58 352 66 350 78ZM322 74L304 66L320 84Z"/><g class="kaki"><path d="M292 124L330 144L372 150M274 130L298 160L334 180M170 126L132 144L106 176M190 134L170 160L134 168"/><path d="M152 96C128 84 112 90 92 70"/></g>`;
-  return `<svg class="karapan" viewBox="0 0 410 190" preserveAspectRatio="xMaxYMax meet" aria-hidden="true"><g class="jauh" transform="translate(26 -14)">${sapi}</g>${sapi}<g class="kaki"><path d="M262 92L62 160M10 182L110 146"/><path d="M78 100L98 124L86 152M78 100L66 126L48 162"/></g><path d="M70 104C76 80 94 62 116 62L128 74C112 80 100 92 92 110Z"/><circle cx="131" cy="56" r="12"/><path d="M121 50C106 40 92 44 82 36C90 54 106 60 122 60Z"/><g class="kaki"><path d="M116 72L142 90L168 92M112 70L106 40L132 14"/></g></svg>`;
+  const pasangan = `<g class="jauh" transform="translate(26 -14)">${sapi}</g>${sapi}<g class="kaki"><path d="M262 92L62 160M10 182L110 146"/><path d="M78 100L98 124L86 152M78 100L66 126L48 162"/></g><path d="M70 104C76 80 94 62 116 62L128 74C112 80 100 92 92 110Z"/><circle cx="131" cy="56" r="12"/><path d="M121 50C106 40 92 44 82 36C90 54 106 60 122 60Z"/><g class="kaki"><path d="M116 72L142 90L168 92M112 70L106 40L132 14"/></g>`;
+  // garis laju dan debu di belakang tiap pasangan
+  const laju = `<g class="laju"><path d="M2 70H58M16 98H74M0 128H40"/></g><g class="jauh"><circle cx="34" cy="176" r="9"/><circle cx="14" cy="166" r="6"/><circle cx="58" cy="182" r="6"/></g>`;
+  // digambar menghadap kanan lalu dicerminkan, supaya berlari ke kiri menuju judul
+  const svg = (kelas, lebar, isi) => `<svg class="karapan ${kelas}" viewBox="0 0 ${lebar} 190" preserveAspectRatio="xMaxYMax meet" aria-hidden="true"><g transform="translate(${lebar} 0) scale(-1 1)">${isi}</g></svg>`;
+  const di = (x, y, skala, isi) => `<g transform="translate(${x} ${y}) scale(${skala})">${isi}</g>`;
+  return svg("hp", 410, pasangan) +
+    svg("laptop", 1140, `<g class="jauh">${di(340, 30, 0.76, laju + pasangan)}</g>${di(0, 8, 0.94, laju + pasangan)}${di(720, 0, 1, laju + pasangan)}`);
 }
 const CSS = `
 :root{color-scheme:light;--bg:#f1f2f4;--card:#fff;--ink:#10201f;--mute:#667675;--teal:#174c4a;--soft:#e3e9e8;--ok:#0f8a4b;--bad:#c4322b;--badbg:#fdeceb}
@@ -292,7 +299,7 @@ li>div:first-child{display:flex;justify-content:space-between;align-items:baseli
 li .bar{height:8px;margin:6px 0}em{font-style:normal;font-weight:600}.short{color:var(--bad)}.ok{color:var(--ok)}
 p{margin:6px 0}
 .skala{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0}
-.skala.dwi{grid-template-columns:1fr 1fr}section>.dwi:only-child{margin:0}
+.skala.dwi{grid-template-columns:1fr 1fr}.trio{display:grid;gap:10px}.seg{display:flex;align-items:center;gap:12px}.seg::after{content:"";flex:1;height:2px;background:var(--soft)}section>.dwi:only-child{margin:0}
 .legenda{display:flex;gap:14px;font-size:12px;color:var(--mute)}.legenda i,.legenda s{display:inline-block;width:10px;height:10px;margin-right:4px;background:var(--teal)}.legenda s{background:#e0a030}
 .majelis{margin-top:16px}.majelis>strong,.majelis>small{display:block}.majelis>small{margin-bottom:6px}details.m{margin-top:0;padding:10px 0;border-top:1px solid var(--soft)}details.m summary{display:flex;justify-content:space-between;gap:8px}.warn{color:#c77d0a}details.m summary span small{display:block}
 .filter{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}label{display:grid;gap:4px;font-size:12px;color:var(--mute);min-width:0}
@@ -304,7 +311,7 @@ input,select{width:100%;min-width:0;padding:9px;border-radius:10px;border:1px so
 header{position:relative;overflow:hidden;isolation:isolate;background:linear-gradient(180deg,#0b1514,#152422 55%,#1b302d);color:#fff;padding:10px 14px 14px}
 h1,.cabang{line-height:1.2}header h1{font-size:17px}.tgl{margin-right:auto;font-size:12px}
 .karapan{position:absolute;right:0;bottom:0;width:78%;height:auto;max-height:100%;z-index:-1;fill:#6fc5b5;opacity:.3;pointer-events:none}
-.karapan .kaki{fill:none;stroke:#6fc5b5;stroke-width:8;stroke-linecap:round;stroke-linejoin:round}.karapan .jauh{opacity:.5}
+.karapan .kaki{fill:none;stroke:#6fc5b5;stroke-width:8;stroke-linecap:round;stroke-linejoin:round}.karapan .jauh{opacity:.5}.karapan .laju{fill:none;stroke:#6fc5b5;stroke-width:4;stroke-linecap:round}.karapan.laptop{display:none}
 header h1,header p{text-shadow:0 1px 6px rgba(0,0,0,.8)}
 .cabang{margin:2px 0 0;font-size:12px;font-weight:700;color:#c3d3d1;text-transform:uppercase}
 .moto{margin:4px 0 0;font-size:10px;color:#6fd0bd;font-weight:700;text-transform:uppercase}
@@ -340,10 +347,25 @@ html[data-side=buka] #tirai{display:block}
 .bpf{display:grid;grid-template-columns:minmax(0,1fr) 110px;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--soft);color:var(--ink);font-size:14px}
 .bpf strong{display:block}.bpf.kepala{padding-top:0;color:var(--mute);font-size:12px}
 @media(min-width:900px){
-#tab-summary:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.trio{grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
+body:has(#tab-summary:not([hidden])){padding-top:12px;padding-bottom:12px}
+body:has(#tab-summary:not([hidden])) .wrap{gap:10px}
+body:has(#tab-summary:not([hidden])) header{padding:8px 20px 10px}
+body:has(#tab-summary:not([hidden])) .atas{margin-bottom:2px}
+#tab-summary:not([hidden]){gap:8px}
+#tab-summary section{padding:12px 18px}
+#tab-summary .pct{font-size:32px;margin:0}
+#tab-summary p{margin:2px 0}
+#tab-summary .bar{height:12px;margin:8px 0 4px}
+#tab-summary .gap{margin:6px 0;padding:6px 12px}
+#tab-summary details{margin-top:8px;padding-top:8px}
+#tab-summary li{padding:6px 0}#tab-summary li>div:empty{display:none}#tab-summary li .bar{margin:4px 0}
+#tab-summary details ul{display:grid;grid-template-columns:1fr 1fr;column-gap:16px}#tab-summary details li{border:0;padding-bottom:0}
+.rdisb section{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"judul batang kurang" "pct batang kurang" "rinci batang waktu";column-gap:28px;align-items:center}
+.rdisb h2{grid-area:judul}.rdisb .pct{grid-area:pct}.rdisb p.mute{grid-area:rinci}.rdisb .bar{grid-area:batang}.rdisb .gap{grid-area:kurang}.rdisb section>small{grid-area:waktu;text-align:right}
 .fd{grid-template-columns:repeat(2,minmax(0,1fr));gap:40px;align-items:start}
 body{padding:28px}.wrap{max-width:1180px;gap:16px}
-header{padding:12px 20px 14px}header h1{font-size:22px}.tgl{font-size:13px}.karapan{width:40%}
+header{padding:12px 20px 14px}header h1{font-size:22px}.tgl{font-size:13px}.karapan.hp{display:none}.karapan.laptop{display:block;width:64%}
 html[data-side=buka] body{padding-left:268px}html[data-side=buka] #tirai{display:none}#tutup{display:block}
 main>div:not([hidden]),[data-forecast]:not([hidden]),.tiles{gap:16px}section{padding:24px}
 .tiles>div{padding:18px 20px}.tiles b{font-size:16px}
@@ -351,7 +373,6 @@ main>div:not([hidden]),[data-forecast]:not([hidden]),.tiles{gap:16px}section{pad
 #tab-disb .pct{font-size:44px}
 }
 @media(min-width:1100px){
-#tab-summary:not([hidden]){grid-template-columns:repeat(4,minmax(0,1fr))}
 #tab-repayment:not([hidden]){grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
 }
 @media(min-width:1100px){
@@ -816,11 +837,12 @@ function ringkasan(s) {
   const k = s.data?.kpDaily, t = s.targetDisb || 0, c = k ? capaiDisb(k).rp : 0;
   const kosong = (judul, teks) => `<section><h2>${judul}</h2><p class="mute">${teks}</p></section>`;
   const disb = !k ? kosong("Disbursement", "Belum ada file KP Daily.")
-    : card("Disbursement", t ? (c / t) * 100 : null, t && c >= t, !t ? "Target belum diisi" : c >= t ? "Target tercapai" : "Kurang " + rp(t - c),
+    : card("Pencapaian", t ? (c / t) * 100 : null, t && c >= t, !t ? "Target belum diisi" : c >= t ? "Target tercapai" : "Kurang " + rp(t - c),
       t ? `${rp(c)} dari ${rp(t)}` : `${rp(c)} tercapai`, `Diperbarui ${waktu(k)}`);
-  return disb + GROUPS.map((def) => {
+  const seg = (nama) => `<h2 class="seg">${nama}</h2>`;
+  return `${seg("Disbursement")}<div class="rdisb">${disb}</div>${seg("Repayment")}<div class="trio">` + GROUPS.map((def) => {
     const [nama, target, types] = def;
-    const judul = nama === "Current" ? "Repayment Current" : nama;
+    const judul = nama;
     const g = gabung(s, def);
     if (!g) return kosong(judul, `Belum ada file. Target ${persen(target)}.`);
     const rinci = types.length < 2 ? "" : `<details data-k="ringkas3190"><summary>Lihat DPD 31-60 dan 61-90</summary><ul>${types.map((x) => {
@@ -828,9 +850,9 @@ function ringkasan(s) {
       const pct = d && d.n ? (d.paid / d.n) * 100 : null;
       return baris("DPD " + label[x], pct, target, "", d ? `${d.paid} dari ${d.n} mitra paid` : "Belum ada file");
     }).join("")}</ul></details>`;
-    const catatan = [kurangFile(g).trim(), ...new Set(g.files.map((d) => `Diperbarui ${waktu(d)}`))].filter(Boolean).join("<br>");
+    const catatan = [kurangFile(g).trim(), "Diperbarui " + [...new Set(g.files.map(waktu))].join(" / ")].filter(Boolean).join("<br>");
     return card(judul, g.pct, !g.gap, hasil(g), `${g.paid} dari ${g.n} loan bayar`, catatan, target, rinci);
-  }).join("");
+  }).join("") + "</div>";
 }
 export function page(key) {
   const s = load();
