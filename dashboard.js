@@ -7,7 +7,14 @@ const FILE = process.env.DASHBOARD_FILE || "/app/data/dashboard.json";
 const GROUPS = [["Current", 98.5, ["current"]], ["DPD 1-30", 55, ["dpd1_30"]], ["DPD 31-90", 13, ["dpd31_60", "dpd61_90"]]];
 const groupOf = (type) => GROUPS.find((g) => g[2].includes(type));
 const persen = (v) => v.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "%";
-const load = () => { try { return JSON.parse(fs.readFileSync(FILE, "utf8")); } catch { return {}; } };
+// target di atas jadi bawaan; yang diketik lewat WhatsApp (s.target) menggantikannya
+const BAWAAN = GROUPS.map((g) => g[1]);
+const load = () => {
+  let s;
+  try { s = JSON.parse(fs.readFileSync(FILE, "utf8")); } catch { s = {}; }
+  GROUPS.forEach((g, i) => (g[1] = s.target?.[g[0]] ?? BAWAAN[i]));
+  return s;
+};
 const save = (s) => fs.writeFileSync(FILE, JSON.stringify(s));
 const num = (v) => Number(String(v ?? "").replace(/,/g, "")) || 0;
 const rp = (n) => "Rp " + Math.round(n).toLocaleString("id-ID");
@@ -247,6 +254,17 @@ export function command(text) {
     const s = load();
     if (!s.key) { s.key = crypto.randomBytes(16).toString("hex"); save(s); }
     return `https://${process.env.RAILWAY_PUBLIC_DOMAIN}/dashboard?key=${s.key}`;
+  }
+  // contoh: target current 98% / target 1-30 55% / target 31-90 13%
+  const p = t.match(/^target\s+(?:dpd\s*)?(current|1\s*-\s*30|31\s*-\s*90)\s+(\d+(?:[.,]\d+)?)\s*%?$/);
+  if (p) {
+    const nama = p[1] === "current" ? "Current" : "DPD " + p[1].replace(/\s/g, "");
+    const value = Number(p[2].replace(",", "."));
+    if (!(value > 0 && value <= 100)) return "Target harus di atas 0 sampai 100%. Contoh: target current 98%";
+    const s = load();
+    (s.target ??= {})[nama] = value;
+    save(s);
+    return `Target ${nama} disimpan: ${persen(value)}`;
   }
   const m = t.match(/^target\s+disb\s+(?:rp\s*)?([\d.,]+)\s*(jt|juta|m|miliar)?$/);
   if (!m) return null;
