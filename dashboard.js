@@ -264,7 +264,14 @@ const MENU = [["summary", "Summary", "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13
 // siluet karapan sapi Madura: sepasang sapi berlari menarik kaleles beserta jokinya
 function karapan() {
   const sapi = `<path d="M150 92C165 78 190 84 212 86C232 86 245 66 265 68C280 70 290 82 304 82L326 70C334 66 344 70 350 78L372 98C377 105 370 114 361 110L338 100C326 106 318 122 302 132C285 144 262 136 232 136C205 136 190 146 170 138C150 132 138 108 150 92Z"/><path d="M328 72C322 52 332 40 348 34C340 46 340 56 342 70ZM338 72C344 56 356 50 370 50C358 58 352 66 350 78ZM322 74L304 66L320 84Z"/><g class="kaki"><path d="M292 124L330 144L372 150M274 130L298 160L334 180M170 126L132 144L106 176M190 134L170 160L134 168"/><path d="M152 96C128 84 112 90 92 70"/></g>`;
-  return `<svg class="karapan" viewBox="0 0 410 190" preserveAspectRatio="xMaxYMax meet" aria-hidden="true"><g class="jauh" transform="translate(26 -14)">${sapi}</g>${sapi}<g class="kaki"><path d="M262 92L62 160M10 182L110 146"/><path d="M78 100L98 124L86 152M78 100L66 126L48 162"/></g><path d="M70 104C76 80 94 62 116 62L128 74C112 80 100 92 92 110Z"/><circle cx="131" cy="56" r="12"/><path d="M121 50C106 40 92 44 82 36C90 54 106 60 122 60Z"/><g class="kaki"><path d="M116 72L142 90L168 92M112 70L106 40L132 14"/></g></svg>`;
+  const pasangan = `<g class="jauh" transform="translate(26 -14)">${sapi}</g>${sapi}<g class="kaki"><path d="M262 92L62 160M10 182L110 146"/><path d="M78 100L98 124L86 152M78 100L66 126L48 162"/></g><path d="M70 104C76 80 94 62 116 62L128 74C112 80 100 92 92 110Z"/><circle cx="131" cy="56" r="12"/><path d="M121 50C106 40 92 44 82 36C90 54 106 60 122 60Z"/><g class="kaki"><path d="M116 72L142 90L168 92M112 70L106 40L132 14"/></g>`;
+  // garis laju dan debu di belakang tiap pasangan
+  const laju = `<g class="laju"><path d="M2 70H58M16 98H74M0 128H40"/></g><g class="jauh"><circle cx="34" cy="176" r="9"/><circle cx="14" cy="166" r="6"/><circle cx="58" cy="182" r="6"/></g>`;
+  // digambar menghadap kanan lalu dicerminkan, supaya berlari ke kiri menuju judul
+  const svg = (kelas, lebar, isi) => `<svg class="karapan ${kelas}" viewBox="0 0 ${lebar} 190" preserveAspectRatio="xMaxYMax meet" aria-hidden="true"><g transform="translate(${lebar} 0) scale(-1 1)">${isi}</g></svg>`;
+  const di = (x, y, skala, isi) => `<g transform="translate(${x} ${y}) scale(${skala})">${isi}</g>`;
+  return svg("hp", 410, pasangan) +
+    svg("laptop", 1140, `<g class="jauh">${di(340, 30, 0.76, laju + pasangan)}</g>${di(0, 8, 0.94, laju + pasangan)}${di(720, 0, 1, laju + pasangan)}`);
 }
 const CSS = `
 :root{color-scheme:light;--bg:#f1f2f4;--card:#fff;--ink:#10201f;--mute:#667675;--teal:#174c4a;--soft:#e3e9e8;--ok:#0f8a4b;--bad:#c4322b;--badbg:#fdeceb}
@@ -304,7 +311,7 @@ input,select{width:100%;min-width:0;padding:9px;border-radius:10px;border:1px so
 header{position:relative;overflow:hidden;isolation:isolate;background:linear-gradient(180deg,#0b1514,#152422 55%,#1b302d);color:#fff;padding:10px 14px 14px}
 h1,.cabang{line-height:1.2}header h1{font-size:17px}.tgl{margin-right:auto;font-size:12px}
 .karapan{position:absolute;right:0;bottom:0;width:78%;height:auto;max-height:100%;z-index:-1;fill:#6fc5b5;opacity:.3;pointer-events:none}
-.karapan .kaki{fill:none;stroke:#6fc5b5;stroke-width:8;stroke-linecap:round;stroke-linejoin:round}.karapan .jauh{opacity:.5}
+.karapan .kaki{fill:none;stroke:#6fc5b5;stroke-width:8;stroke-linecap:round;stroke-linejoin:round}.karapan .jauh{opacity:.5}.karapan .laju{fill:none;stroke:#6fc5b5;stroke-width:4;stroke-linecap:round}.karapan.laptop{display:none}
 header h1,header p{text-shadow:0 1px 6px rgba(0,0,0,.8)}
 .cabang{margin:2px 0 0;font-size:12px;font-weight:700;color:#c3d3d1;text-transform:uppercase}
 .moto{margin:4px 0 0;font-size:10px;color:#6fd0bd;font-weight:700;text-transform:uppercase}
@@ -343,7 +350,7 @@ html[data-side=buka] #tirai{display:block}
 #tab-summary:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
 .fd{grid-template-columns:repeat(2,minmax(0,1fr));gap:40px;align-items:start}
 body{padding:28px}.wrap{max-width:1180px;gap:16px}
-header{padding:12px 20px 14px}header h1{font-size:22px}.tgl{font-size:13px}.karapan{width:40%}
+header{padding:12px 20px 14px}header h1{font-size:22px}.tgl{font-size:13px}.karapan.hp{display:none}.karapan.laptop{display:block;width:64%}
 html[data-side=buka] body{padding-left:268px}html[data-side=buka] #tirai{display:none}#tutup{display:block}
 main>div:not([hidden]),[data-forecast]:not([hidden]),.tiles{gap:16px}section{padding:24px}
 .tiles>div{padding:18px 20px}.tiles b{font-size:16px}
